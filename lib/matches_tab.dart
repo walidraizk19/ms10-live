@@ -5,6 +5,7 @@ import 'prefs.dart';
 import 'widgets.dart';
 import 'theme.dart';
 import 'tennis.dart';
+import 'leagues.dart';
 
 /// Tab 2: fixtures by date (yesterday / today / tomorrow and arrows),
 /// grouped by league, including the Egyptian league via our server.
@@ -173,7 +174,9 @@ class _MatchesTabState extends State<MatchesTab>
     }
     final children = <Widget>[];
     for (final slug in byLeague.keys) {
-      children.add(LeagueHeader(title: names[slug] ?? slug));
+      children.add(LeagueHeader(
+          title: names[slug] ?? slug,
+          logoUrl: leagueBySlug(slug)?.logoUrl));
       children.addAll(byLeague[slug]!
           .map((m) => MatchCard(m: m, onTap: () => _openDetail(m))));
     }

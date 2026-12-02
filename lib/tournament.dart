@@ -272,23 +272,36 @@ class _TournamentStandingsState extends State<TournamentStandings>
           return Container(
             margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
             decoration: BoxDecoration(
-              color: Ms10Colors.card,
-              borderRadius: BorderRadius.circular(10),
+              color: top
+                  ? Ms10Colors.cyan.withValues(alpha: 0.05)
+                  : Ms10Colors.card,
+              borderRadius: BorderRadius.circular(12),
               border: Border.all(
                   color: top
-                      ? Ms10Colors.cyan.withValues(alpha: 0.35)
-                      : const Color(0x14FFFFFF)),
+                      ? Ms10Colors.cyan.withValues(alpha: 0.22)
+                      : Ms10Colors.border),
             ),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               child: Row(
                 children: [
+                  Container(
+                    width: 3.5,
+                    height: 20,
+                    margin: const EdgeInsets.only(left: 6),
+                    decoration: BoxDecoration(
+                      gradient: top ? Ms10Colors.gradient : null,
+                      color: top ? null : Ms10Colors.borderStrong,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
                   SizedBox(
-                    width: 24,
+                    width: 22,
                     child: Text('${r.pos}',
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          fontWeight: FontWeight.bold,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 12.5,
                           color: top ? Ms10Colors.cyan : Ms10Colors.textMuted,
                         )),
                   ),
@@ -297,7 +310,8 @@ class _TournamentStandingsState extends State<TournamentStandings>
                   Expanded(
                     child: Text(r.teamAr,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 13)),
+                        style: const TextStyle(
+                            fontSize: 13, fontWeight: FontWeight.w600)),
                   ),
                   _stat('${r.played}'),
                   _stat('${r.won}'),
@@ -309,7 +323,8 @@ class _TournamentStandingsState extends State<TournamentStandings>
                     child: Text('${r.points}',
                         textAlign: TextAlign.center,
                         style: const TextStyle(
-                            fontWeight: FontWeight.bold,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 13,
                             color: Ms10Colors.gold)),
                   ),
                 ],

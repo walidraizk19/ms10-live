@@ -283,7 +283,10 @@ class _HomeShellState extends State<HomeShell> {
                     borderRadius: BorderRadius.circular(20),
                     border: _sport == sp.id
                         ? null
-                        : Border.all(color: const Color(0x22FFFFFF)),
+                        : Border.all(color: Ms10Colors.borderStrong),
+                    boxShadow: _sport == sp.id
+                        ? Ms10Colors.glow(Ms10Colors.purple, alpha: 0.45)
+                        : null,
                   ),
                   child: Row(children: [
                     Text(sp.emoji, style: const TextStyle(fontSize: 15)),

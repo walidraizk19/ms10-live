@@ -245,11 +245,19 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
   Widget _header(FootyMatch m) {
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
+      padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 10),
       decoration: BoxDecoration(
-        color: Ms10Colors.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.white10),
+        borderRadius: BorderRadius.circular(20),
+        gradient: const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Ms10Colors.cardRaised,
+            Ms10Colors.surface,
+          ],
+        ),
+        border: Border.all(color: Ms10Colors.borderStrong),
+        boxShadow: Ms10Colors.cardShadow,
       ),
       child: Row(
         children: [
@@ -264,16 +272,17 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
   Widget _teamBlock(String name, String? logo) {
     return Column(
       children: [
-        TeamLogo(url: logo, name: name, size: 46),
-        const SizedBox(height: 6),
+        TeamLogo(url: logo, name: name, size: 52),
+        const SizedBox(height: 8),
         Text(name,
             textAlign: TextAlign.center,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
                 color: Ms10Colors.textPrimary,
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600)),
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                height: 1.25)),
       ],
     );
   }
@@ -289,16 +298,29 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
           Text('${m.homeScore} - ${m.awayScore}',
               style: const TextStyle(
                   color: Ms10Colors.textPrimary,
-                  fontSize: 30,
-                  fontWeight: FontWeight.bold)),
-          const SizedBox(height: 4),
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            const LiveDot(),
-            const SizedBox(width: 5),
-            Text(m.minute.isNotEmpty ? m.minute : 'مباشر',
-                style: const TextStyle(
-                    color: Ms10Colors.liveRed, fontWeight: FontWeight.bold)),
-          ]),
+                  fontSize: 34,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -1,
+                  height: 1)),
+          const SizedBox(height: 6),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+            decoration: BoxDecoration(
+              color: Ms10Colors.liveRed.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                  color: Ms10Colors.liveRed.withValues(alpha: 0.35)),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const LiveDot(),
+              const SizedBox(width: 5),
+              Text(m.minute.isNotEmpty ? m.minute : 'مباشر',
+                  style: const TextStyle(
+                      color: Ms10Colors.liveRed,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 11.5)),
+            ]),
+          ),
         ],
       );
     }
@@ -308,10 +330,16 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
           Text('${m.homeScore} - ${m.awayScore}',
               style: const TextStyle(
                   color: Ms10Colors.textPrimary,
-                  fontSize: 30,
-                  fontWeight: FontWeight.bold)),
-          const SizedBox(height: 4),
-          const Text('انتهت', style: TextStyle(color: Ms10Colors.textMuted)),
+                  fontSize: 34,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -1,
+                  height: 1)),
+          const SizedBox(height: 6),
+          const Text('انتهت',
+              style: TextStyle(
+                  color: Ms10Colors.textFaint,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600)),
         ],
       );
     }
@@ -322,17 +350,27 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
     return Column(
       children: [
         Text(dateFmt,
-            style: const TextStyle(color: Ms10Colors.textMuted, fontSize: 12)),
-        const SizedBox(height: 2),
-        Text('$h:$mm:$ss',
             style: const TextStyle(
-                color: Ms10Colors.cyan,
-                fontSize: 28,
-                fontWeight: FontWeight.bold,
-                fontFeatures: [])),
+                color: Ms10Colors.textMuted,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600)),
         const SizedBox(height: 2),
+        ShaderMask(
+          shaderCallback: (r) => Ms10Colors.gradient.createShader(r),
+          child: Text('$h:$mm:$ss',
+              style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 30,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.5,
+                  height: 1)),
+        ),
+        const SizedBox(height: 3),
         Text(timeFmt,
-            style: const TextStyle(color: Ms10Colors.textMuted, fontSize: 12)),
+            style: const TextStyle(
+                color: Ms10Colors.textMuted,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600)),
       ],
     );
   }
@@ -342,15 +380,12 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
       margin: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
         color: Ms10Colors.surface,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Ms10Colors.border),
       ),
       child: const TabBar(
         isScrollable: true,
-        labelColor: Ms10Colors.cyan,
-        unselectedLabelColor: Ms10Colors.textMuted,
-        indicatorColor: Ms10Colors.cyan,
         indicatorSize: TabBarIndicatorSize.label,
-        labelStyle: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
         tabs: [
           Tab(text: 'التفاصيل'),
           Tab(text: 'التشكيلة'),
@@ -930,53 +965,44 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
     ]);
   }
 
-  Widget _statChip(String value) {
-    return Container(
-      width: 56,
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: Ms10Colors.surface,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Text(value,
-          style: const TextStyle(
-              color: Ms10Colors.textPrimary,
-              fontWeight: FontWeight.bold,
-              fontSize: 16)),
-    );
-  }
-
   Widget _keyPlayersCard(FootyMatch m) {
     final home = _homeKey;
     final away = _awayKey;
-    Widget side(KeyPlayer? p, String fallbackTeam) {
-      return Column(children: [
-        playerPhoto(p?.photo ?? '', p?.name ?? fallbackTeam, 34),
-        const SizedBox(height: 6),
-        Text(p?.name ?? fallbackTeam,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-                color: Ms10Colors.textPrimary,
-                fontWeight: FontWeight.bold,
-                fontSize: 13)),
-      ]);
-    }
-
-    Widget statRow(String label, String hv, String av) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3),
-        child: Row(children: [
-          Expanded(child: Center(child: _statChip(hv))),
-          SizedBox(
-              width: 92,
-              child: Text(label,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                      color: Ms10Colors.textMuted, fontSize: 12.5))),
-          Expanded(child: Center(child: _statChip(av))),
+    Widget side(KeyPlayer? p, String teamAr) {
+      return Container(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+        decoration: BoxDecoration(
+          color: Ms10Colors.cardRaised,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Ms10Colors.borderStrong),
+        ),
+        child: Column(children: [
+          Container(
+            padding: const EdgeInsets.all(2.5),
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: Ms10Colors.gradient,
+            ),
+            child: playerPhoto(p?.photo ?? '', p?.name ?? teamAr, 40),
+          ),
+          const SizedBox(height: 8),
+          Text(p?.name ?? teamAr,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                  color: Ms10Colors.textPrimary,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 12.5)),
+          const SizedBox(height: 1),
+          Text(teamAr,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                  color: Ms10Colors.textFaint,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600)),
         ]),
       );
     }
@@ -984,32 +1010,55 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
     return _card(
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const _SectionTitle('هدافين الفرقين'),
-        const SizedBox(height: 4),
-        Row(children: [
-          Expanded(child: Center(child: Text(m.homeAr,
-              style: const TextStyle(
-                  color: Ms10Colors.textMuted, fontSize: 11.5)))),
-          const SizedBox(width: 92),
-          Expanded(child: Center(child: Text(m.awayAr,
-              style: const TextStyle(
-                  color: Ms10Colors.textMuted, fontSize: 11.5)))),
-        ]),
-        const SizedBox(height: 4),
-        Row(children: [
-          Expanded(child: Center(child: side(home, m.homeAr))),
-          const SizedBox(width: 92),
-          Expanded(child: Center(child: side(away, m.awayAr))),
+        const SizedBox(height: 12),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: side(home, m.homeAr)),
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Column(children: [
+              _midStat('أهداف', '${home?.goals ?? 0}', '${away?.goals ?? 0}'),
+              _midStat(
+                  'أسيست', '${home?.assists ?? 0}', '${away?.assists ?? 0}'),
+              _midStat(
+                  'مباريات', '${home?.apps ?? 0}', '${away?.apps ?? 0}'),
+            ]),
+          ),
+          Expanded(child: side(away, m.awayAr)),
         ]),
         const SizedBox(height: 8),
-        statRow('أهداف', '${home?.goals ?? 0}', '${away?.goals ?? 0}'),
-        statRow('أسيست', '${home?.assists ?? 0}', '${away?.assists ?? 0}'),
-        statRow('مباريات', '${home?.apps ?? 0}', '${away?.apps ?? 0}'),
-        const SizedBox(height: 4),
         const Center(
           child: Text('إحصائيات الموسم في الدوري',
-              style: TextStyle(color: Ms10Colors.textMuted, fontSize: 10.5)),
+              style: TextStyle(color: Ms10Colors.textFaint, fontSize: 10.5)),
         ),
       ]),
+    );
+  }
+
+  Widget _midStat(String label, String hv, String av) {
+    Widget v(String t) => SizedBox(
+        width: 22,
+        child: Text(t,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+                color: Ms10Colors.textPrimary,
+                fontWeight: FontWeight.w800,
+                fontSize: 13.5)));
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: SizedBox(
+        width: 88,
+        child: Row(children: [
+          v(hv),
+          Expanded(
+              child: Text(label,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      color: Ms10Colors.textFaint,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600))),
+          v(av),
+        ]),
+      ),
     );
   }
 
@@ -1018,43 +1067,85 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
     return _card(
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const _SectionTitle('أفضل 3 هدافين في مواجهاتهم'),
-        const SizedBox(height: 10),
-        Row(children: [
+        const SizedBox(height: 14),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           for (var i = 0; i < top.length; i++)
             Expanded(
               child: Column(children: [
-                playerPhoto(_photos[top[i].name] ?? top[i].photo,
-                    top[i].name, 28,
-                    ring: i == 0),
-                const SizedBox(height: 6),
+                Stack(clipBehavior: Clip.none, children: [
+                  Container(
+                    padding: const EdgeInsets.all(2.5),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: i == 0
+                          ? const LinearGradient(
+                              colors: [Color(0xFFFFE29A), Color(0xFFD9A420)],
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter)
+                          : Ms10Colors.gradient,
+                      boxShadow: i == 0
+                          ? Ms10Colors.glow(Ms10Colors.gold, alpha: 0.4)
+                          : null,
+                    ),
+                    child: playerPhoto(_photos[top[i].name] ?? top[i].photo,
+                        top[i].name, i == 0 ? 42 : 34),
+                  ),
+                  PositionedDirectional(
+                    bottom: -3,
+                    start: -3,
+                    child: Container(
+                      width: 18,
+                      height: 18,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: i == 0
+                            ? Ms10Colors.gold
+                            : Ms10Colors.cardRaised,
+                        border:
+                            Border.all(color: Ms10Colors.bg, width: 1.5),
+                      ),
+                      child: Text('${i + 1}',
+                          style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              color: i == 0
+                                  ? const Color(0xFF3A2A00)
+                                  : Ms10Colors.textMuted)),
+                    ),
+                  ),
+                ]),
+                const SizedBox(height: 9),
                 Text(top[i].name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                         color: Ms10Colors.textPrimary,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w700,
                         fontSize: 12)),
                 Text(teamNameAr(top[i].team),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                        color: Ms10Colors.textMuted, fontSize: 10.5)),
-                const SizedBox(height: 4),
+                        color: Ms10Colors.textFaint,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600)),
+                const SizedBox(height: 5),
                 Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                   decoration: BoxDecoration(
                     color: Ms10Colors.gold.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(20),
                     border: Border.all(
                         color: Ms10Colors.gold.withValues(alpha: 0.45)),
                   ),
                   child: Text('${top[i].goals} جون',
                       style: const TextStyle(
                           color: Ms10Colors.gold,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 11.5)),
+                          fontWeight: FontWeight.w800,
+                          fontSize: 11)),
                 ),
               ]),
             ),
@@ -1287,8 +1378,14 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
         SizedBox(
             width: 22,
             child: Text('${r.pos}',
-                style: const TextStyle(
-                    color: Ms10Colors.textPrimary, fontSize: 12))),
+                style: TextStyle(
+                    color: hi
+                        ? Ms10Colors.textPrimary
+                        : (r.pos <= 4 ? Ms10Colors.cyan : Ms10Colors.textPrimary),
+                    fontSize: 12,
+                    fontWeight: r.pos <= 4
+                        ? FontWeight.w800
+                        : FontWeight.normal))),
         TeamLogo(url: r.logo, name: r.team, size: 20),
         const SizedBox(width: 4),
         Expanded(
@@ -1299,19 +1396,20 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
         _tcell('${r.played}'),
         _tcell('${r.gf}:${r.ga}', w: 52),
         _tcell(r.diff),
-        _tcell('${r.points}', bold: true),
+        _tcell('${r.points}', bold: true, color: Ms10Colors.gold),
       ]),
     );
   }
 
-  Widget _tcell(String s, {bool bold = false, double w = 40}) => SizedBox(
+  Widget _tcell(String s, {bool bold = false, double w = 40, Color? color}) =>
+      SizedBox(
       width: w,
       child: Text(s,
           textAlign: TextAlign.center,
           style: TextStyle(
-              color: Ms10Colors.textPrimary,
+              color: color ?? Ms10Colors.textPrimary,
               fontSize: 12,
-              fontWeight: bold ? FontWeight.bold : FontWeight.normal)));
+              fontWeight: bold ? FontWeight.w800 : FontWeight.normal)));
 
   // ------------------------------------------------------------- shared
 
@@ -1332,11 +1430,7 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Ms10Colors.card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white10),
-      ),
+      decoration: Ms10Colors.cardDeco(radius: 16),
       child: child,
     );
   }
@@ -1406,20 +1500,6 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
     );
   }
 
-  Widget _numBadge(String number) {
-    return Container(
-      width: 26,
-      height: 26,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: Ms10Colors.surface,
-        border: Border.all(color: Ms10Colors.cyan.withOpacity(0.5)),
-      ),
-      child: Text(number,
-          style: const TextStyle(color: Ms10Colors.cyan, fontSize: 11)),
-    );
-  }
 }
 
 class _SectionTitle extends StatelessWidget {

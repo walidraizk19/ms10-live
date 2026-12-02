@@ -6,6 +6,7 @@ import 'prefs.dart';
 import 'widgets.dart';
 import 'theme.dart';
 import 'tennis.dart';
+import 'leagues.dart';
 
 /// Tab 1: live matches right now + today's upcoming, auto-refresh every 60s.
 /// Favorite team pinned on top; "المفضلة فقط" filter.
@@ -122,11 +123,7 @@ class _LiveTabState extends State<LiveTab> with AutomaticKeepAliveClientMixin {
     if (_favOnly) shown = ms.where(_isFavorite).toList();
 
     final favTeamMs = shown.where(_isFavTeamMatch).toList();
-    final live = shown.where((m) => m.isLive && !_isFavTeamMatch(m)).toList();
-    final upcoming =
-        shown.where((m) => m.isPre && !_isFavTeamMatch(m)).toList();
-    final done =
-        shown.where((m) => m.isDone && !_isFavTeamMatch(m)).toList();
+    final rest = shown.where((m) => !_isFavTeamMatch(m)).toList();
 
     final children = <Widget>[];
     if (_favTeam != null || _favLeagues.isNotEmpty) {
@@ -151,18 +148,7 @@ class _LiveTabState extends State<LiveTab> with AutomaticKeepAliveClientMixin {
       children.add(LeagueHeader(title: 'فريقك المفضل (${_favTeam!.nameAr})'));
       children.addAll(favTeamMs.map((m) => MatchCard(m: m, onTap: () => _openDetail(m))));
     }
-    if (live.isNotEmpty) {
-      children.add(const LeagueHeader(title: 'مباشر دلوقتي'));
-      children.addAll(live.map((m) => MatchCard(m: m, onTap: () => _openDetail(m))));
-    }
-    if (upcoming.isNotEmpty) {
-      children.add(const LeagueHeader(title: 'مباريات النهاردة'));
-      children.addAll(upcoming.map((m) => MatchCard(m: m, onTap: () => _openDetail(m))));
-    }
-    if (done.isNotEmpty) {
-      children.add(const LeagueHeader(title: 'انتهت'));
-      children.addAll(done.map((m) => MatchCard(m: m, onTap: () => _openDetail(m))));
-    }
+    _addLeagueSections(children, rest);
     if (children.isEmpty ||
         (children.length == 1 && children.first is Padding)) {
       children.add(const SizedBox(height: 160));
@@ -179,25 +165,57 @@ class _LiveTabState extends State<LiveTab> with AutomaticKeepAliveClientMixin {
     );
   }
 
+  /// Group matches under their competition: name + logo per section.
+  void _addLeagueSections(List<Widget> children, List<FootyMatch> list) {
+    final byLeague = <String, List<FootyMatch>>{};
+    for (final m in list) {
+      byLeague.putIfAbsent(m.leagueSlug, () => []).add(m);
+    }
+    final slugs = byLeague.keys.toList()
+      ..sort((a, b) {
+        int rank(String s) {
+          final l = byLeague[s]!;
+          if (l.any((m) => m.isLive)) return 0;
+          if (l.any((m) => m.isPre)) return 1;
+          return 2;
+        }
+        final r = rank(a).compareTo(rank(b));
+        if (r != 0) return r;
+        int idx(String s) {
+          final i = leagues.indexWhere((d) => d.slug == s);
+          return i < 0 ? 999 : i;
+        }
+        return idx(a).compareTo(idx(b));
+      });
+    for (final slug in slugs) {
+      final def = leagueBySlug(slug);
+      final group = byLeague[slug]!
+        ..sort((a, b) {
+          int r(FootyMatch m) => m.isLive ? 0 : (m.isPre ? 1 : 2);
+          final c = r(a).compareTo(r(b));
+          if (c != 0) return c;
+          return a.startUtc.compareTo(b.startUtc);
+        });
+      children.add(LeagueHeader(
+          title: def?.nameAr ?? group.first.leagueAr,
+          logoUrl: def?.logoUrl));
+      children.addAll(
+          group.map((m) => MatchCard(m: m, onTap: () => _openDetail(m))));
+    }
+  }
+
   Widget _tennisBody() {
     if (_failed) return ErrorView(message: 'load', onRetry: _load);
     final ms = _tennis;
     if (ms == null) return const LoadingView();
-    final live = ms.where((m) => m.state == 'in').toList();
-    final upcoming = ms.where((m) => m.state == 'pre').toList();
-    final done = ms.where((m) => m.state == 'post').toList();
+    final byTournament = <String, List<TennisMatch>>{};
+    for (final m in ms) {
+      byTournament.putIfAbsent(m.tournament, () => []).add(m);
+    }
     final children = <Widget>[];
-    if (live.isNotEmpty) {
-      children.add(const LeagueHeader(title: 'مباشر دلوقتي'));
-      children.addAll(live.map((m) => TennisMatchCard(m: m)));
-    }
-    if (upcoming.isNotEmpty) {
-      children.add(const LeagueHeader(title: 'ماتشات النهاردة'));
-      children.addAll(upcoming.map((m) => TennisMatchCard(m: m)));
-    }
-    if (done.isNotEmpty) {
-      children.add(const LeagueHeader(title: 'انتهت'));
-      children.addAll(done.map((m) => TennisMatchCard(m: m)));
+    for (final t in byTournament.keys) {
+      children.add(LeagueHeader(title: t));
+      children.addAll(byTournament[t]!.map((m) => TennisMatchCard(m: m)));
     }
     if (children.isEmpty) {
       children.add(const SizedBox(height: 160));

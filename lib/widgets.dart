@@ -95,22 +95,37 @@ class MatchCard extends StatelessWidget {
     if (m.isLive) {
       center = Column(
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const LiveDot(),
-              const SizedBox(width: 6),
-              Text(
-                m.minute.isNotEmpty ? m.minute : 'مباشر',
-                style: const TextStyle(
-                    color: Ms10Colors.liveRed, fontWeight: FontWeight.bold),
-              ),
-            ],
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+            decoration: BoxDecoration(
+              color: Ms10Colors.liveRed.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                  color: Ms10Colors.liveRed.withValues(alpha: 0.35)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const LiveDot(),
+                const SizedBox(width: 5),
+                Text(
+                  m.minute.isNotEmpty ? m.minute : 'مباشر',
+                  style: const TextStyle(
+                      color: Ms10Colors.liveRed,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 11.5),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 5),
           Text(
             '${m.homeScore} - ${m.awayScore}',
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            style: const TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.5,
+                color: Ms10Colors.textPrimary),
           ),
         ],
       );
@@ -119,60 +134,79 @@ class MatchCard extends StatelessWidget {
         children: [
           Text(
             '${m.homeScore} - ${m.awayScore}',
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            style: const TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.5,
+                color: Ms10Colors.textPrimary),
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: 3),
           const Text('انتهت',
-              style: TextStyle(color: Ms10Colors.textMuted, fontSize: 11)),
+              style: TextStyle(
+                  color: Ms10Colors.textFaint,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600)),
         ],
       );
     } else {
       center = Column(
         children: [
           Text(time,
-              style:
-                  const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 2),
+              style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  color: Ms10Colors.cyan,
+                  letterSpacing: -0.3)),
+          const SizedBox(height: 3),
           Text(dateFmt,
-              style:
-                  const TextStyle(color: Ms10Colors.textMuted, fontSize: 11)),
+              style: const TextStyle(
+                  color: Ms10Colors.textFaint,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600)),
         ],
       );
     }
 
-    return Card(
+    return Container(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      decoration: Ms10Colors.cardDeco(),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
         onTap: onTap,
         child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
         child: Row(
           children: [
             Expanded(
               child: Column(
                 children: [
-                  TeamLogo(url: m.homeLogo, name: m.homeAr),
-                  const SizedBox(height: 6),
+                  TeamLogo(url: m.homeLogo, name: m.homeAr, size: 36),
+                  const SizedBox(height: 7),
                   Text(m.homeAr,
                       textAlign: TextAlign.center,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 13)),
+                      style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          height: 1.25)),
                 ],
               ),
             ),
-            SizedBox(width: 92, child: center),
+            SizedBox(width: 96, child: center),
             Expanded(
               child: Column(
                 children: [
-                  TeamLogo(url: m.awayLogo, name: m.awayAr),
-                  const SizedBox(height: 6),
+                  TeamLogo(url: m.awayLogo, name: m.awayAr, size: 36),
+                  const SizedBox(height: 7),
                   Text(m.awayAr,
                       textAlign: TextAlign.center,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 13)),
+                      style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          height: 1.25)),
                 ],
               ),
             ),
@@ -186,26 +220,54 @@ class MatchCard extends StatelessWidget {
 
 class LeagueHeader extends StatelessWidget {
   final String title;
-  const LeagueHeader({super.key, required this.title});
+  final String? logoUrl;
+  const LeagueHeader({super.key, required this.title, this.logoUrl});
 
   @override
   Widget build(BuildContext context) {
+    final logo = logoUrl;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 14, 12, 4),
+      padding: const EdgeInsets.fromLTRB(14, 16, 14, 6),
       child: Row(
         children: [
-          Container(
-            width: 4,
-            height: 16,
-            decoration: BoxDecoration(
-              gradient: Ms10Colors.gradient,
-              borderRadius: BorderRadius.circular(2),
+          if (logo != null && logo.isNotEmpty)
+            Container(
+              width: 26,
+              height: 26,
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: Ms10Colors.cardRaised,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Ms10Colors.borderStrong),
+              ),
+              child: Image.network(
+                proxiedImageUrl(logo),
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => const Icon(
+                    Icons.emoji_events,
+                    size: 16,
+                    color: Ms10Colors.textMuted),
+              ),
+            )
+          else
+            Container(
+              width: 4,
+              height: 17,
+              decoration: BoxDecoration(
+                gradient: Ms10Colors.gradient,
+                borderRadius: BorderRadius.circular(3),
+                boxShadow: Ms10Colors.glow(Ms10Colors.purple, alpha: 0.5),
+              ),
             ),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Text(title,
+                style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 14.5,
+                    letterSpacing: -0.2,
+                    color: Ms10Colors.textPrimary)),
           ),
-          const SizedBox(width: 8),
-          Text(title,
-              style:
-                  const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
         ],
       ),
     );
