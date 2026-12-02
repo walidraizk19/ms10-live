@@ -1,15 +1,20 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import 'api.dart';
 import 'models.dart';
 import 'theme.dart';
+import 'leagues.dart' show teamNameAr;
 import 'widgets.dart';
 
-/// Match detail: live events, stats, head-to-head, recent form.
+/// Match detail in the 365Scores layout, MS10 identity:
+/// countdown header with both crests, then tabs:
+/// التفاصيل / التشكيلة / الإحصائيات / المواجهات / الترتيب.
 class MatchDetailPage extends StatefulWidget {
   final FootyMatch match;
-  const MatchDetailPage({super.key, required this.match});
+  final int? initialTab;
+  const MatchDetailPage({super.key, required this.match, this.initialTab});
 
   @override
   State<MatchDetailPage> createState() => _MatchDetailPageState();
@@ -18,21 +23,40 @@ class MatchDetailPage extends StatefulWidget {
 class _MatchDetailPageState extends State<MatchDetailPage> {
   MatchDetail? _detail;
   List<H2HScorer>? _h2hScorers;
+  KeyPlayer? _homeKey;
+  KeyPlayer? _awayKey;
+  bool _keysLoaded = false;
+  List<StandingRow>? _table;
   bool _failed = false;
-  Timer? _timer;
+  Timer? _refresh;
+  Timer? _countdown;
+  Duration _left = Duration.zero;
+  int _lineupTeam = 0; // 0 = home, 1 = away
+  int _h2hFilter = 0; // 0 = all, 1 = home, 2 = away
 
   @override
   void initState() {
     super.initState();
     _load();
+    _loadTable();
     if (widget.match.isLive) {
-      _timer = Timer.periodic(const Duration(seconds: 60), (_) => _load());
+      _refresh = Timer.periodic(const Duration(seconds: 60), (_) => _load());
     }
+    if (widget.match.isPre) {
+      _tick();
+      _countdown = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+    }
+  }
+
+  void _tick() {
+    final d = widget.match.startUtc.difference(DateTime.now().toUtc());
+    if (mounted) setState(() => _left = d.isNegative ? Duration.zero : d);
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _refresh?.cancel();
+    _countdown?.cancel();
     super.dispose();
   }
 
@@ -47,9 +71,26 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
         });
       }
       _loadScorers(d);
+      _loadKeys();
     } catch (_) {
       if (mounted) setState(() => _failed = _detail == null);
     }
+  }
+
+  Future<void> _loadKeys() async {
+    if (_keysLoaded) return;
+    _keysLoaded = true;
+    final m = widget.match;
+    if (m.homeId.isEmpty || m.awayId.isEmpty) return;
+    try {
+      final r = await EspnDetailApi.keyPlayers(m.leagueSlug, m.homeId, m.awayId);
+      if (mounted) {
+        setState(() {
+          _homeKey = r['home'];
+          _awayKey = r['away'];
+        });
+      }
+    } catch (_) {}
   }
 
   Future<void> _loadScorers(MatchDetail d) async {
@@ -61,495 +102,1622 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
     } catch (_) {}
   }
 
+  Future<void> _loadTable() async {
+    try {
+      final t = await EspnApi.standings(widget.match.leagueSlug);
+      if (mounted) setState(() => _table = t);
+    } catch (_) {}
+  }
+
   @override
   Widget build(BuildContext context) {
     final m = widget.match;
-    return Scaffold(
-      appBar: AppBar(title: Text(m.leagueAr)),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(
-          children: [
-            _scoreHeader(m),
-            if (_failed)
-              const Padding(
-                padding: EdgeInsets.all(24),
-                child: EmptyView(text: 'التفاصيل مش متاحة دلوقتي'),
-              )
-            else if (_detail == null)
-              const Padding(
-                padding: EdgeInsets.all(40),
-                child: LoadingView(),
-              )
-            else ...[
-              _standingSection(_detail!),
-              _formSection(_detail!),
-              _lineupSection(_detail!),
-              _eventsSection(_detail!),
-              _statsSection(_detail!),
-              _h2hSection(_detail!),
+    return DefaultTabController(
+      length: 5,
+      initialIndex: widget.initialTab ?? 0,
+      child: Scaffold(
+        backgroundColor: Ms10Colors.bg,
+        body: SafeArea(
+          child: Column(
+            children: [
+              _topBar(m),
+              _header(m),
+              _tabBar(),
+              Expanded(
+                child: TabBarView(
+                  children: [
+                    _detailsTab(m),
+                    _lineupsTab(m),
+                    _statsTab(m),
+                    _h2hTab(m),
+                    _standingsTab(m),
+                  ],
+                ),
+              ),
             ],
-            const SizedBox(height: 24),
-          ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _scoreHeader(FootyMatch m) {
-    final time = DateFormat('HH:mm').format(m.startUtc.toLocal());
-    final dateFmt = DateFormat('d/M/yyyy', 'ar').format(m.startUtc.toLocal());
-    Widget status;
-    if (m.isLive) {
-      status = Row(
-        mainAxisAlignment: MainAxisAlignment.center,
+  // ---------------------------------------------------------------- header
+
+  Widget _topBar(FootyMatch m) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      child: Row(
         children: [
-          const LiveDot(),
-          const SizedBox(width: 6),
-          Text(m.minute.isNotEmpty ? m.minute : 'مباشر',
+          IconButton(
+            icon: const Icon(Icons.arrow_back, color: Ms10Colors.textPrimary),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+          Expanded(
+            child: Column(
+              children: [
+                Text(m.leagueAr,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                        color: Ms10Colors.textPrimary,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14)),
+                if (_detail != null && _detail!.h2hSummary.isEmpty)
+                  const SizedBox.shrink(),
+              ],
+            ),
+          ),
+          const SizedBox(width: 48),
+        ],
+      ),
+    );
+  }
+
+  Widget _header(FootyMatch m) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
+      decoration: BoxDecoration(
+        color: Ms10Colors.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Colors.white10),
+      ),
+      child: Row(
+        children: [
+          Expanded(child: _teamBlock(m.homeAr, m.homeLogo)),
+          _centerBlock(m),
+          Expanded(child: _teamBlock(m.awayAr, m.awayLogo)),
+        ],
+      ),
+    );
+  }
+
+  Widget _teamBlock(String name, String? logo) {
+    return Column(
+      children: [
+        TeamLogo(url: logo, name: name, size: 46),
+        const SizedBox(height: 6),
+        Text(name,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+                color: Ms10Colors.textPrimary,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600)),
+      ],
+    );
+  }
+
+  Widget _centerBlock(FootyMatch m) {
+    // Weekday in Arabic, digits always Western (user's standing ask).
+    final dateFmt =
+        '${DateFormat('EEEE', 'ar').format(m.startUtc.toLocal())} ${DateFormat('d/M').format(m.startUtc.toLocal())}';
+    final timeFmt = DateFormat('HH:mm').format(m.startUtc.toLocal());
+    if (m.isLive) {
+      return Column(
+        children: [
+          Text('${m.homeScore} - ${m.awayScore}',
               style: const TextStyle(
-                  color: Ms10Colors.liveRed, fontWeight: FontWeight.bold)),
+                  color: Ms10Colors.textPrimary,
+                  fontSize: 30,
+                  fontWeight: FontWeight.bold)),
+          const SizedBox(height: 4),
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            const LiveDot(),
+            const SizedBox(width: 5),
+            Text(m.minute.isNotEmpty ? m.minute : 'مباشر',
+                style: const TextStyle(
+                    color: Ms10Colors.liveRed, fontWeight: FontWeight.bold)),
+          ]),
         ],
       );
-    } else if (m.isDone) {
-      status = const Text('انتهت',
-          style: TextStyle(color: Ms10Colors.textMuted));
-    } else {
-      status = Text('$dateFmt • $time',
-          style: const TextStyle(color: Ms10Colors.textMuted));
     }
+    if (m.isDone) {
+      return Column(
+        children: [
+          Text('${m.homeScore} - ${m.awayScore}',
+              style: const TextStyle(
+                  color: Ms10Colors.textPrimary,
+                  fontSize: 30,
+                  fontWeight: FontWeight.bold)),
+          const SizedBox(height: 4),
+          const Text('انتهت', style: TextStyle(color: Ms10Colors.textMuted)),
+        ],
+      );
+    }
+    // pre-match: countdown
+    final h = _left.inHours;
+    final mm = (_left.inMinutes % 60).toString().padLeft(2, '0');
+    final ss = (_left.inSeconds % 60).toString().padLeft(2, '0');
+    return Column(
+      children: [
+        Text(dateFmt,
+            style: const TextStyle(color: Ms10Colors.textMuted, fontSize: 12)),
+        const SizedBox(height: 2),
+        Text('$h:$mm:$ss',
+            style: const TextStyle(
+                color: Ms10Colors.cyan,
+                fontSize: 28,
+                fontWeight: FontWeight.bold,
+                fontFeatures: [])),
+        const SizedBox(height: 2),
+        Text(timeFmt,
+            style: const TextStyle(color: Ms10Colors.textMuted, fontSize: 12)),
+      ],
+    );
+  }
+
+  Widget _tabBar() {
     return Container(
-      margin: const EdgeInsets.all(12),
-      padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: Ms10Colors.surface,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: const TabBar(
+        isScrollable: true,
+        labelColor: Ms10Colors.cyan,
+        unselectedLabelColor: Ms10Colors.textMuted,
+        indicatorColor: Ms10Colors.cyan,
+        indicatorSize: TabBarIndicatorSize.label,
+        labelStyle: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+        tabs: [
+          Tab(text: 'التفاصيل'),
+          Tab(text: 'التشكيلة'),
+          Tab(text: 'الإحصائيات'),
+          Tab(text: 'المواجهات'),
+          Tab(text: 'الترتيب'),
+        ],
+      ),
+    );
+  }
+
+  // ------------------------------------------------------------- details
+
+  Widget _detailsTab(FootyMatch m) {
+    final d = _detail;
+    return _tabBody(
+      children: [
+        if (_failed) const EmptyView(text: 'التفاصيل مش متاحة دلوقتي'),
+        if (!_failed && d == null)
+          const Padding(
+              padding: EdgeInsets.all(40), child: LoadingView()),
+        if (d != null) ...[
+          _prevMeetingsCard(m, d),
+          const SizedBox(height: 10),
+          _tablePositionsCard(m, d),
+          if (_homeKey != null || _awayKey != null) ...[
+            const SizedBox(height: 10),
+            _keyPlayersCard(m),
+          ],
+          if (_h2hScorers != null && _h2hScorers!.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            _top3H2HCard(),
+          ],
+          const SizedBox(height: 10),
+          _matchInfoCard(m),
+          if (d.events.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            _eventsCard(d),
+          ],
+        ],
+      ],
+    );
+  }
+
+  int _countWins(MatchDetail d, String teamName) {
+    var n = 0;
+    for (final g in d.h2hGames) {
+      final hs = int.tryParse(g.homeScore);
+      final as_ = int.tryParse(g.awayScore);
+      if (hs == null || as_ == null) continue;
+      final homeWon = hs > as_;
+      final thisIsHome = g.homeTeam.toLowerCase() == teamName.toLowerCase();
+      if (hs != as_ && homeWon == thisIsHome) n++;
+    }
+    return n;
+  }
+
+  int _countDraws(MatchDetail d) {
+    var n = 0;
+    for (final g in d.h2hGames) {
+      final hs = int.tryParse(g.homeScore);
+      final as_ = int.tryParse(g.awayScore);
+      if (hs != null && as_ != null && hs == as_) n++;
+    }
+    return n;
+  }
+
+  Widget _prevMeetingsCard(FootyMatch m, MatchDetail d) {
+    final homeWins = _countWins(d, m.home);
+    final awayWins = _countWins(d, m.away);
+    final draws = _countDraws(d);
+    return _card(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _cardHeader('المواجهات السابقة', onSeeAll: () {
+            DefaultTabController.of(context).animateTo(3);
+          }),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              TeamLogo(url: m.homeLogo, name: m.homeAr, size: 30),
+              _wdwNumber(homeWins, 'فوز'),
+              _wdwNumber(draws, 'تعادل'),
+              _wdwNumber(awayWins, 'فوز'),
+              TeamLogo(url: m.awayLogo, name: m.awayAr, size: 30),
+            ],
+          ),
+          if (d.h2hSummary.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(d.h2hSummary,
+                textAlign: TextAlign.center,
+                style:
+                    const TextStyle(color: Ms10Colors.textMuted, fontSize: 12)),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _wdwNumber(int n, String label) {
+    return Expanded(
+      child: Column(
+        children: [
+          Text('$n',
+              style: const TextStyle(
+                  color: Ms10Colors.textPrimary,
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold)),
+          Text(label,
+              style:
+                  const TextStyle(color: Ms10Colors.textMuted, fontSize: 12)),
+        ],
+      ),
+    );
+  }
+
+  Widget _tablePositionsCard(FootyMatch m, MatchDetail d) {
+    final rows = <Widget>[];
+    for (final s in [d.homeStanding, d.awayStanding]) {
+      if (s == null) continue;
+      final isHome = identical(s, d.homeStanding);
+      rows.add(_miniTableRow(
+        s.rank,
+        isHome ? m.homeAr : m.awayAr,
+        isHome ? m.homeLogo : m.awayLogo,
+        s.played,
+        s.points,
+      ));
+    }
+    if (rows.isEmpty) {
+      return _card(const Text('الترتيب مش متاح للبطولة دي',
+          style: TextStyle(color: Ms10Colors.textMuted)));
+    }
+    return _card(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _cardHeader('الترتيب الحالي', onSeeAll: () {
+            DefaultTabController.of(context).animateTo(4);
+          }),
+          const SizedBox(height: 10),
+          ...rows,
+        ],
+      ),
+    );
+  }
+
+  Widget _miniTableRow(
+      String rank, String name, String? logo, String played, String pts) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        children: [
+          SizedBox(
+              width: 26,
+              child: Text(rank,
+                  style: const TextStyle(
+                      color: Ms10Colors.cyan, fontWeight: FontWeight.bold))),
+          TeamLogo(url: logo, name: name, size: 22),
+          const SizedBox(width: 8),
+          Expanded(
+              child: Text(name,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Ms10Colors.textPrimary))),
+          Text('لعب $played',
+              style:
+                  const TextStyle(color: Ms10Colors.textMuted, fontSize: 12)),
+          const SizedBox(width: 12),
+          Text('$pts نقطة',
+              style: const TextStyle(
+                  color: Ms10Colors.textPrimary,
+                  fontWeight: FontWeight.bold)),
+        ],
+      ),
+    );
+  }
+
+  Widget _matchInfoCard(FootyMatch m) {
+    final d = _detail;
+    // Arabic weekday, Western digits for date + time (user preference)
+    final local = m.startUtc.toLocal();
+    final weekday = DateFormat('EEEE', 'ar').format(local);
+    final dateNum = DateFormat('d/M/yyyy').format(local);
+    final timeNum = DateFormat('HH:mm').format(local);
+    return _card(
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const _SectionTitle('معلومات الماتش'),
+        const SizedBox(height: 10),
+        _infoRow(Icons.emoji_events_outlined, 'البطولة', m.leagueAr),
+        _infoRow(Icons.schedule, 'الموعد', '$weekday $dateNum • $timeNum'),
+        if (d != null && d.venue.isNotEmpty)
+          _infoRow(Icons.stadium_outlined, 'الاستاد', d.venue),
+        if (d != null && d.referee.isNotEmpty)
+          _infoRow(Icons.sports, 'الحكم', d.referee),
+      ]),
+    );
+  }
+
+  Widget _infoRow(IconData icon, String k, String v) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(children: [
+        Icon(icon, color: Ms10Colors.cyan, size: 18),
+        const SizedBox(width: 8),
+        Text('$k: ', style: const TextStyle(color: Ms10Colors.textMuted)),
+        Expanded(
+            child: Text(v, style: const TextStyle(color: Ms10Colors.textPrimary))),
+      ]),
+    );
+  }
+
+  Widget _eventsCard(MatchDetail d) {
+    return _card(
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const _SectionTitle('أحداث الماتش'),
+        const SizedBox(height: 4),
+        EventsTimeline(match: widget.match, events: d.events),
+      ]),
+    );
+  }
+
+  // ------------------------------------------------------------- lineups
+
+  Widget _lineupsTab(FootyMatch m) {
+    final d = _detail;
+    return _tabBody(children: [
+      if (_failed) const EmptyView(text: 'التشكيلة مش متاحة دلوقتي'),
+      if (!_failed && d == null)
+        const Padding(padding: EdgeInsets.all(40), child: LoadingView()),
+      if (d != null) ...[
+        _teamChips(
+          home: m.homeAr,
+          away: m.awayAr,
+          selected: _lineupTeam,
+          onPick: (i) => setState(() => _lineupTeam = i),
+        ),
+        const SizedBox(height: 10),
+        _lineupBody(m, d),
+      ],
+    ]);
+  }
+
+  Widget _lineupBody(FootyMatch m, MatchDetail d) {
+    final home = _lineupTeam == 0;
+    final formation = home ? d.homeFormation : d.awayFormation;
+    final lineup = home ? d.homeLineup : d.awayLineup;
+    final teamName = home ? m.homeAr : m.awayAr;
+    if (lineup.where((p) => p.starter).isEmpty) {
+      return _card(Column(children: [
+        const Icon(Icons.groups_outlined, color: Ms10Colors.textMuted, size: 34),
+        const SizedBox(height: 8),
+        Text(
+            m.isPre
+                ? 'تشكيلة $teamName بتتأكد قبل الماتش بحوالي ساعة'
+                : 'تشكيلة $teamName مش متاحة',
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Ms10Colors.textMuted)),
+      ]));
+    }
+    final starters = lineup.where((p) => p.starter).toList();
+    final bench = lineup.where((p) => !p.starter).toList();
+    return Column(children: [
+      _card(Column(children: [
+        if (formation.isNotEmpty)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              gradient: Ms10Colors.gradient,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(formation,
+                style: const TextStyle(
+                    color: Colors.white, fontWeight: FontWeight.bold)),
+          ),
+        const SizedBox(height: 8),
+        LineupPitch(players: starters, formation: formation),
+      ])),
+      if (bench.isNotEmpty) ...[
+        const SizedBox(height: 10),
+        _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const _SectionTitle('البدلاء'),
+          const SizedBox(height: 6),
+          for (final p in bench)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Row(children: [
+                _numBadge(p.number),
+                const SizedBox(width: 8),
+                Expanded(
+                    child: Text(p.name,
+                        style:
+                            const TextStyle(color: Ms10Colors.textPrimary))),
+                Text(p.position,
+                    style: const TextStyle(
+                        color: Ms10Colors.textMuted, fontSize: 12)),
+              ]),
+            ),
+        ])),
+      ],
+    ]);
+  }
+
+  // ------------------------------------------------------------- stats
+
+  Widget _statsTab(FootyMatch m) {
+    final d = _detail;
+    return _tabBody(children: [
+      if (_failed) const EmptyView(text: 'الإحصائيات مش متاحة دلوقتي'),
+      if (!_failed && d == null)
+        const Padding(padding: EdgeInsets.all(40), child: LoadingView()),
+      if (d != null) ...[
+        _outcomeCard(m, d),
+        if (d.stats.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          _matchStatsCard(d),
+        ],
+      ],
+    ]);
+  }
+
+  Widget _outcomeCard(FootyMatch m, MatchDetail d) {
+    final hs = OutcomeStats.fromGames(d.homeFormGames);
+    final as_ = OutcomeStats.fromGames(d.awayFormGames);
+    if (hs.games == 0 && as_.games == 0) {
+      return _card(const Text('إحصائيات الفورما مش متاحة للماتش ده',
+          style: TextStyle(color: Ms10Colors.textMuted)));
+    }
+    Widget row(String label, int hv, int hg, int av, int ag) {
+      String fmt(int v, int g) =>
+          g == 0 ? '-' : '$v (${((v / g) * 100).round()}%)';
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(children: [
+          SizedBox(
+              width: 74,
+              child: Text(fmt(hv, hg),
+                  style: const TextStyle(color: Ms10Colors.textPrimary))),
+          Expanded(
+              child: Text(label,
+                  textAlign: TextAlign.center,
+                  style:
+                      const TextStyle(color: Ms10Colors.textMuted, fontSize: 12.5))),
+          SizedBox(
+              width: 74,
+              child: Text(fmt(av, ag),
+                  textAlign: TextAlign.end,
+                  style: const TextStyle(color: Ms10Colors.textPrimary))),
+        ]),
+      );
+    }
+
+    Widget avgRow(String label, double hv, double av) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(children: [
+          SizedBox(
+              width: 74,
+              child: Text(hv.toStringAsFixed(2),
+                  style: const TextStyle(color: Ms10Colors.textPrimary))),
+          Expanded(
+              child: Text(label,
+                  textAlign: TextAlign.center,
+                  style:
+                      const TextStyle(color: Ms10Colors.textMuted, fontSize: 12.5))),
+          SizedBox(
+              width: 74,
+              child: Text(av.toStringAsFixed(2),
+                  textAlign: TextAlign.end,
+                  style: const TextStyle(color: Ms10Colors.textPrimary))),
+        ]),
+      );
+    }
+
+    return _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const _SectionTitle('إحصائيات النتائج'),
+      const SizedBox(height: 4),
+      Row(children: [
+        SizedBox(
+            width: 74,
+            child: Text('آخر ${hs.games} مباريات',
+                style: const TextStyle(
+                    color: Ms10Colors.textMuted, fontSize: 11))),
+        const Spacer(),
+        SizedBox(
+            width: 74,
+            child: Text('آخر ${as_.games} مباريات',
+                textAlign: TextAlign.end,
+                style: const TextStyle(
+                    color: Ms10Colors.textMuted, fontSize: 11))),
+      ]),
+      const Divider(color: Colors.white10),
+      row('فاز الماتش', hs.wins, hs.games, as_.wins, as_.games),
+      row('الاتنين سجّلوا', hs.btts, hs.games, as_.btts, as_.games),
+      row('أكتر من 2.5 جون', hs.over25, hs.games, as_.over25, as_.games),
+      row('فاز أو تعادل', hs.winOrDraw, hs.games, as_.winOrDraw, as_.games),
+      row('شباك نضيفة', hs.cleanSheets, hs.games, as_.cleanSheets, as_.games),
+      const Divider(color: Colors.white10),
+      const _SectionTitle('متوسط الأهداف'),
+      avgRow('سجّل', hs.goalsForAvg, as_.goalsForAvg),
+      avgRow('استقبل', hs.goalsAgainstAvg, as_.goalsAgainstAvg),
+    ]));
+  }
+
+  Widget _matchStatsCard(MatchDetail d) {
+    return _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const _SectionTitle('إحصائيات الماتش'),
+      const SizedBox(height: 6),
+      for (final s in d.stats)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 5),
+          child: Row(children: [
+            SizedBox(
+                width: 48,
+                child: Text(s.homeVal,
+                    style: const TextStyle(
+                        color: Ms10Colors.textPrimary,
+                        fontWeight: FontWeight.bold))),
+            Expanded(
+                child: Text(s.labelAr,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                        color: Ms10Colors.textMuted, fontSize: 12.5))),
+            SizedBox(
+                width: 48,
+                child: Text(s.awayVal,
+                    textAlign: TextAlign.end,
+                    style: const TextStyle(
+                        color: Ms10Colors.textPrimary,
+                        fontWeight: FontWeight.bold))),
+          ]),
+        ),
+    ]));
+  }
+
+  // ------------------------------------------------------------- h2h
+
+  Widget _h2hTab(FootyMatch m) {
+    final d = _detail;
+    return _tabBody(children: [
+      if (_failed) const EmptyView(text: 'المواجهات مش متاحة دلوقتي'),
+      if (!_failed && d == null)
+        const Padding(padding: EdgeInsets.all(40), child: LoadingView()),
+      if (d != null) ...[
+        if ((_h2hScorers ?? []).isNotEmpty) ...[
+          _topScorersCard(_h2hScorers!),
+          const SizedBox(height: 10),
+        ],
+        _teamChips3(
+          all: 'الكل',
+          home: m.homeAr,
+          away: m.awayAr,
+          selected: _h2hFilter,
+          onPick: (i) => setState(() => _h2hFilter = i),
+        ),
+        const SizedBox(height: 10),
+        if (_h2hFilter == 0) _h2hList(d),
+        if (_h2hFilter == 1) _formList(m, d.homeFormGames, true),
+        if (_h2hFilter == 2) _formList(m, d.awayFormGames, false),
+      ],
+    ]);
+  }
+
+  // Photo with gradient ring + monogram fallback (no broken images).
+  Widget _playerPhoto(String url, String name, double r, {bool ring = true}) {
+    final words = name.trim().split(RegExp(r'\s+'));
+    final initials = words
+        .where((w) => w.isNotEmpty)
+        .take(2)
+        .map((w) => w.characters.first.toUpperCase())
+        .join();
+    final monogram = Container(
+      decoration: const BoxDecoration(
+          shape: BoxShape.circle, gradient: Ms10Colors.gradient),
+      alignment: Alignment.center,
+      child: Text(initials.isEmpty ? '؟' : initials,
+          style: TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+              fontSize: r * 0.7)),
+    );
+    final img = url.isEmpty
+        ? monogram
+        : ClipOval(
+            child: Image.network(url,
+                width: r * 2,
+                height: r * 2,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => monogram),
+          );
+    return Container(
+      width: r * 2 + 5,
+      height: r * 2 + 5,
+      padding: const EdgeInsets.all(2.5),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: ring ? Ms10Colors.gradient : null,
+        border: ring ? null : Border.all(color: const Color(0x33FFFFFF)),
+      ),
+      child: ClipOval(child: img is ClipOval ? img : img),
+    );
+  }
+
+  Widget _statChip(String value) {
+    return Container(
+      width: 56,
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: Ms10Colors.surface,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Text(value,
+          style: const TextStyle(
+              color: Ms10Colors.textPrimary,
+              fontWeight: FontWeight.bold,
+              fontSize: 16)),
+    );
+  }
+
+  Widget _keyPlayersCard(FootyMatch m) {
+    final home = _homeKey;
+    final away = _awayKey;
+    Widget side(KeyPlayer? p, String fallbackTeam) {
+      return Column(children: [
+        _playerPhoto(p?.photo ?? '', p?.name ?? fallbackTeam, 34),
+        const SizedBox(height: 6),
+        Text(p?.name ?? fallbackTeam,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+                color: Ms10Colors.textPrimary,
+                fontWeight: FontWeight.bold,
+                fontSize: 13)),
+      ]);
+    }
+
+    Widget statRow(String label, String hv, String av) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: Row(children: [
+          Expanded(child: Center(child: _statChip(hv))),
+          SizedBox(
+              width: 92,
+              child: Text(label,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      color: Ms10Colors.textMuted, fontSize: 12.5))),
+          Expanded(child: Center(child: _statChip(av))),
+        ]),
+      );
+    }
+
+    return _card(
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const _SectionTitle('هدافين الفرقين'),
+        const SizedBox(height: 4),
+        Row(children: [
+          Expanded(child: Center(child: Text(m.homeAr,
+              style: const TextStyle(
+                  color: Ms10Colors.textMuted, fontSize: 11.5)))),
+          const SizedBox(width: 92),
+          Expanded(child: Center(child: Text(m.awayAr,
+              style: const TextStyle(
+                  color: Ms10Colors.textMuted, fontSize: 11.5)))),
+        ]),
+        const SizedBox(height: 4),
+        Row(children: [
+          Expanded(child: Center(child: side(home, m.homeAr))),
+          const SizedBox(width: 92),
+          Expanded(child: Center(child: side(away, m.awayAr))),
+        ]),
+        const SizedBox(height: 8),
+        statRow('أهداف', '${home?.goals ?? 0}', '${away?.goals ?? 0}'),
+        statRow('أسيست', '${home?.assists ?? 0}', '${away?.assists ?? 0}'),
+        statRow('مباريات', '${home?.apps ?? 0}', '${away?.apps ?? 0}'),
+        const SizedBox(height: 4),
+        const Center(
+          child: Text('إحصائيات الموسم في الدوري',
+              style: TextStyle(color: Ms10Colors.textMuted, fontSize: 10.5)),
+        ),
+      ]),
+    );
+  }
+
+  Widget _top3H2HCard() {
+    final top = _h2hScorers!.take(3).toList();
+    return _card(
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const _SectionTitle('أفضل 3 هدافين في مواجهاتهم'),
+        const SizedBox(height: 10),
+        Row(children: [
+          for (var i = 0; i < top.length; i++)
+            Expanded(
+              child: Column(children: [
+                _playerPhoto(top[i].photo, top[i].name, 28, ring: i == 0),
+                const SizedBox(height: 6),
+                Text(top[i].name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                        color: Ms10Colors.textPrimary,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12)),
+                Text(teamNameAr(top[i].team),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        color: Ms10Colors.textMuted, fontSize: 10.5)),
+                const SizedBox(height: 4),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: Ms10Colors.gold.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                        color: Ms10Colors.gold.withValues(alpha: 0.45)),
+                  ),
+                  child: Text('${top[i].goals} جون',
+                      style: const TextStyle(
+                          color: Ms10Colors.gold,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 11.5)),
+                ),
+              ]),
+            ),
+        ]),
+      ]),
+    );
+  }
+
+  Widget _topScorersCard(List<H2HScorer> scorers) {
+    final top = scorers.take(3).toList();
+    return _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const _SectionTitle('هداف مواجهات الفرقتين'),
+      const SizedBox(height: 8),
+      for (var i = 0; i < top.length; i++)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(children: [
+            Container(
+              width: 26,
+              height: 26,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: i == 0 ? Ms10Colors.gradient : null,
+                color: i == 0 ? null : Ms10Colors.surface,
+              ),
+              child: Text('${i + 1}',
+                  style: const TextStyle(
+                      color: Colors.white, fontWeight: FontWeight.bold)),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+                child: Text(top[i].name,
+                    style: const TextStyle(color: Ms10Colors.textPrimary))),
+            Text('${top[i].goals} جون',
+                style: const TextStyle(
+                    color: Ms10Colors.gold, fontWeight: FontWeight.bold)),
+          ]),
+        ),
+    ]));
+  }
+
+  Widget _h2hList(MatchDetail d) {
+    if (d.h2hGames.isEmpty) {
+      return _card(const Text('مفيش مواجهات سابقة مسجلة بينهم',
+          style: TextStyle(color: Ms10Colors.textMuted)));
+    }
+    return _card(Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _SectionTitle('آخر المواجهات المباشرة'),
+        const SizedBox(height: 6),
+        for (final g in d.h2hGames) _h2hRow(g),
+      ],
+    ));
+  }
+
+  Widget _h2hRow(H2HGame g) {
+    final date =
+        g.date == null ? '' : DateFormat('d/M/yy').format(g.date!.toLocal());
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Text(date,
+              style:
+                  const TextStyle(color: Ms10Colors.textMuted, fontSize: 11)),
+          const SizedBox(width: 8),
+          if (g.leagueAr.isNotEmpty)
+            Expanded(
+                child: Text(g.leagueAr,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        color: Ms10Colors.textMuted, fontSize: 11))),
+        ]),
+        const SizedBox(height: 4),
+        Row(children: [
+          Expanded(
+              child: Text(g.homeTeam,
+                  textAlign: TextAlign.end,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Ms10Colors.textPrimary))),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Text('${g.homeScore} - ${g.awayScore}',
+                style: const TextStyle(
+                    color: Ms10Colors.cyan, fontWeight: FontWeight.bold)),
+          ),
+          Expanded(
+              child: Text(g.awayTeam,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Ms10Colors.textPrimary))),
+        ]),
+        const Divider(color: Colors.white10, height: 14),
+      ]),
+    );
+  }
+
+  Widget _formList(FootyMatch m, List<FormGame> games, bool home) {
+    if (games.isEmpty) {
+      return _card(Text(
+          'آخر مباريات ${home ? m.homeAr : m.awayAr} مش متاحة',
+          style: const TextStyle(color: Ms10Colors.textMuted)));
+    }
+    return _card(Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _SectionTitle('آخر مباريات ${home ? m.homeAr : m.awayAr}'),
+        const SizedBox(height: 6),
+        for (final g in games) _formRow(g),
+      ],
+    ));
+  }
+
+  Widget _formRow(FormGame g) {
+    final badgeColor = g.result == 'W'
+        ? const Color(0xFF2ECC71)
+        : g.result == 'L'
+            ? Ms10Colors.liveRed
+            : Ms10Colors.textMuted;
+    final badgeText =
+        g.result == 'W' ? 'ف' : g.result == 'L' ? 'خ' : 'ت';
+    final date =
+        g.date == null ? '' : DateFormat('d/M/yy').format(g.date!.toLocal());
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Text(date,
+              style:
+                  const TextStyle(color: Ms10Colors.textMuted, fontSize: 11)),
+          const SizedBox(width: 8),
+          if (g.competition.isNotEmpty)
+            Expanded(
+                child: Text(g.competition,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        color: Ms10Colors.textMuted, fontSize: 11))),
+        ]),
+        const SizedBox(height: 4),
+        Row(children: [
+          TeamLogo(url: g.opponentLogo, name: g.opponent, size: 22),
+          const SizedBox(width: 8),
+          Expanded(
+              child: Text(
+                  g.atHome ? 'ضد ${g.opponent}' : 'أمام ${g.opponent} (خارج ملعبه)',
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Ms10Colors.textPrimary))),
+          Text('${g.scoreFor} - ${g.scoreAgainst}',
+              style: const TextStyle(
+                  color: Ms10Colors.textPrimary,
+                  fontWeight: FontWeight.bold)),
+          const SizedBox(width: 8),
+          Container(
+            width: 22,
+            height: 22,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+                color: badgeColor, borderRadius: BorderRadius.circular(6)),
+            child: Text(badgeText,
+                style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold)),
+          ),
+        ]),
+        const Divider(color: Colors.white10, height: 14),
+      ]),
+    );
+  }
+
+  // ------------------------------------------------------------- standings
+
+  Widget _standingsTab(FootyMatch m) {
+    final t = _table;
+    return _tabBody(children: [
+      if (t == null)
+        const Padding(padding: EdgeInsets.all(40), child: LoadingView())
+      else if (t.isEmpty)
+        const EmptyView(text: 'جدول الترتيب مش متاح للبطولة دي')
+      else
+        _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _SectionTitle('ترتيب ${m.leagueAr}'),
+          const SizedBox(height: 8),
+          _tableHeader(),
+          for (final r in t) _tableRow(r, m),
+        ])),
+    ]);
+  }
+
+  Widget _tableHeader() {
+    const st = TextStyle(color: Ms10Colors.textMuted, fontSize: 11);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(children: [
+        const SizedBox(width: 22, child: Text('#', style: st)),
+        const SizedBox(width: 8),
+        const Expanded(child: Text('الفريق', style: st)),
+        _tcol('لعب', st),
+        _tcol('س:ع', st, w: 52),
+        _tcol('+/-', st),
+        _tcol('نقاط', st),
+      ]),
+    );
+  }
+
+  Widget _tcol(String s, TextStyle st, {double w = 40}) => SizedBox(
+      width: w,
+      child: Text(s, textAlign: TextAlign.center, style: st));
+
+  bool _isMatchTeam(StandingRow r, FootyMatch m) {
+    bool eq(String a, String b) =>
+        a.trim().toLowerCase() == b.trim().toLowerCase();
+    return eq(r.team, m.home) ||
+        eq(r.team, m.away) ||
+        (r.teamAr.isNotEmpty && (eq(r.teamAr, m.homeAr) || eq(r.teamAr, m.awayAr)));
+  }
+
+  Widget _tableRow(StandingRow r, FootyMatch m) {
+    final hi = _isMatchTeam(r, m);
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 2),
+      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(8),
+        gradient: hi ? Ms10Colors.gradient : null,
+        color: hi ? null : Colors.transparent,
+      ),
+      child: Row(children: [
+        SizedBox(
+            width: 22,
+            child: Text('${r.pos}',
+                style: const TextStyle(
+                    color: Ms10Colors.textPrimary, fontSize: 12))),
+        TeamLogo(url: r.logo, name: r.team, size: 20),
+        const SizedBox(width: 4),
+        Expanded(
+            child: Text(r.teamAr.isNotEmpty ? r.teamAr : r.team,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                    color: Ms10Colors.textPrimary, fontSize: 12))),
+        _tcell('${r.played}'),
+        _tcell('${r.gf}:${r.ga}', w: 52),
+        _tcell(r.diff),
+        _tcell('${r.points}', bold: true),
+      ]),
+    );
+  }
+
+  Widget _tcell(String s, {bool bold = false, double w = 40}) => SizedBox(
+      width: w,
+      child: Text(s,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+              color: Ms10Colors.textPrimary,
+              fontSize: 12,
+              fontWeight: bold ? FontWeight.bold : FontWeight.normal)));
+
+  // ------------------------------------------------------------- shared
+
+  Widget _tabBody({required List<Widget> children}) {
+    return RefreshIndicator(
+      onRefresh: () async {
+        await _load();
+        await _loadTable();
+      },
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 24),
+        children: children,
+      ),
+    );
+  }
+
+  Widget _card(Widget child) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Ms10Colors.card,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0x1AFFFFFF)),
+        border: Border.all(color: Colors.white10),
       ),
-      child: Column(
+      child: child,
+    );
+  }
+
+  Widget _cardHeader(String title, {VoidCallback? onSeeAll}) {
+    return Row(children: [
+      _SectionTitle(title),
+      const Spacer(),
+      if (onSeeAll != null)
+        GestureDetector(
+          onTap: onSeeAll,
+          child: const Text('عرض الكل',
+              style: TextStyle(
+                  color: Ms10Colors.cyan,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold)),
+        ),
+    ]);
+  }
+
+  Widget _teamChips(
+      {required String home,
+      required String away,
+      required int selected,
+      required ValueChanged<int> onPick}) {
+    return Row(children: [
+      Expanded(child: _chip(home, selected == 0, () => onPick(0))),
+      const SizedBox(width: 8),
+      Expanded(child: _chip(away, selected == 1, () => onPick(1))),
+    ]);
+  }
+
+  Widget _teamChips3(
+      {required String all,
+      required String home,
+      required String away,
+      required int selected,
+      required ValueChanged<int> onPick}) {
+    return Row(children: [
+      Expanded(child: _chip(all, selected == 0, () => onPick(0))),
+      const SizedBox(width: 8),
+      Expanded(child: _chip(home, selected == 1, () => onPick(1))),
+      const SizedBox(width: 8),
+      Expanded(child: _chip(away, selected == 2, () => onPick(2))),
+    ]);
+  }
+
+  Widget _chip(String label, bool selected, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 9),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          gradient: selected ? Ms10Colors.gradient : null,
+          color: selected ? null : Ms10Colors.surface,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: Colors.white10),
+        ),
+        child: Text(label,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+                color: selected ? Colors.white : Ms10Colors.textMuted,
+                fontWeight: FontWeight.bold,
+                fontSize: 12.5)),
+      ),
+    );
+  }
+
+  Widget _numBadge(String number) {
+    return Container(
+      width: 26,
+      height: 26,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: Ms10Colors.surface,
+        border: Border.all(color: Ms10Colors.cyan.withOpacity(0.5)),
+      ),
+      child: Text(number,
+          style: const TextStyle(color: Ms10Colors.cyan, fontSize: 11)),
+    );
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  final String text;
+  const _SectionTitle(this.text);
+  @override
+  Widget build(BuildContext context) => Text(text,
+      style: const TextStyle(
+          color: Ms10Colors.textPrimary,
+          fontWeight: FontWeight.bold,
+          fontSize: 15));
+}
+
+/// Football pitch with starters placed by formation (365-style).
+class LineupPitch extends StatelessWidget {
+  final List<LineupPlayer> players; // starters only
+  final String formation; // e.g. "4-3-3"
+  const LineupPitch({super.key, required this.players, required this.formation});
+
+  @override
+  Widget build(BuildContext context) {
+    return AspectRatio(
+      aspectRatio: 0.72,
+      child: LayoutBuilder(builder: (context, c) {
+        final w = c.maxWidth, h = c.maxHeight;
+        final rows = _rows();
+        final chips = <Widget>[];
+        for (var ri = 0; ri < rows.length; ri++) {
+          final row = rows[ri];
+          // GK (row 0) at bottom, attackers at top
+          final y = h * (0.92 - 0.82 * (ri / math.max(1, rows.length - 1)));
+          for (var pi = 0; pi < row.length; pi++) {
+            final x = w * ((pi + 1) / (row.length + 1));
+            chips.add(Positioned(
+              left: x - 34,
+              top: y - 30,
+              width: 68,
+              child: _playerChip(row[pi]),
+            ));
+          }
+        }
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(14),
+          child: Stack(children: [
+            CustomPaint(size: Size(w, h), painter: _PitchPainter()),
+            ...chips,
+          ]),
+        );
+      }),
+    );
+  }
+
+  /// Rows from GK (index 0) to attack, distributing starters by formation.
+  List<List<LineupPlayer>> _rows() {
+    var parts = formation
+        .split('-')
+        .map((e) => int.tryParse(e.trim()) ?? 0)
+        .where((e) => e > 0)
+        .toList();
+    if (parts.isEmpty && players.isNotEmpty) {
+      // fall back to position letters: G / D / M / F
+      int countOf(String prefix) => players
+          .where((p) => p.position.toUpperCase().startsWith(prefix))
+          .length;
+      final d = countOf('D'), m_ = countOf('M'), f = countOf('F');
+      parts = [d, m_, f].where((e) => e > 0).toList();
+    }
+    if (players.isEmpty) return const [];
+    final rows = <List<LineupPlayer>>[];
+    var idx = 0;
+    if (players.isNotEmpty) {
+      rows.add([players.first]); // GK
+      idx = 1;
+    }
+    for (final n in parts) {
+      if (idx >= players.length) break;
+      final take = math.min(n, players.length - idx);
+      rows.add(players.sublist(idx, idx + take));
+      idx += take;
+    }
+    if (idx < players.length) rows.add(players.sublist(idx));
+    return rows;
+  }
+
+  Widget _playerChip(LineupPlayer p) {
+    final short = p.name.split(' ').length > 1
+        ? '${p.name.split(' ').first.characters.first}. ${p.name.split(' ').last}'
+        : p.name;
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      Container(
+        width: 34,
+        height: 34,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: Ms10Colors.gradient,
+          border: Border.all(color: Colors.white, width: 1.5),
+          boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 4)],
+        ),
+        child: Text(p.number,
+            style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 13)),
+      ),
+      const SizedBox(height: 2),
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+        decoration: BoxDecoration(
+          color: Colors.black54,
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Text(short,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Colors.white, fontSize: 9.5)),
+      ),
+    ]);
+  }
+}
+
+class _PitchPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final bg = Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Color(0xFF123B24), Color(0xFF0E2E1C)],
+      ).createShader(Offset.zero & size);
+    canvas.drawRect(Offset.zero & size, bg);
+
+    // mowing stripes
+    final stripe = Paint()..color = Colors.white.withOpacity(0.03);
+    for (var i = 0; i < 6; i++) {
+      if (i.isEven) {
+        canvas.drawRect(
+            Rect.fromLTWH(0, size.height * i / 6, size.width, size.height / 6),
+            stripe);
+      }
+    }
+
+    final line = Paint()
+      ..color = Colors.white.withOpacity(0.35)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4;
+    final inset = size.width * 0.045;
+    canvas.drawRect(
+        Rect.fromLTWH(
+            inset, inset, size.width - inset * 2, size.height - inset * 2),
+        line);
+    canvas.drawLine(Offset(inset, size.height / 2),
+        Offset(size.width - inset, size.height / 2), line);
+    canvas.drawCircle(
+        Offset(size.width / 2, size.height / 2), size.width * 0.13, line);
+    // penalty boxes
+    final bw = size.width * 0.5, bh = size.height * 0.12;
+    canvas.drawRect(
+        Rect.fromLTWH((size.width - bw) / 2, inset, bw, bh), line);
+    canvas.drawRect(
+        Rect.fromLTWH((size.width - bw) / 2, size.height - inset - bh, bw, bh),
+        line);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+// ---------------------------------------------------------------- timeline
+// FotMob-style central vertical timeline: home events on the right (RTL
+// first side), away on the left, minute pill centered on the line. Goals
+// carry ball + assist + running scoreline, subs green-up/red-down arrows,
+// cards colored rectangles, period markers as pills on the line.
+class _TimelineItem {
+  final MatchEvent event;
+  final String scoreAfter; // 'home - away' at this point, '' for cards/subs
+  final bool isHome;
+  final bool isPeriod;
+  const _TimelineItem(this.event, this.scoreAfter, this.isHome, this.isPeriod);
+}
+
+class EventsTimeline extends StatelessWidget {
+  final FootyMatch match;
+  final List<MatchEvent> events; // stored newest-first
+  const EventsTimeline({super.key, required this.match, required this.events});
+
+  List<_TimelineItem> _items() {
+    final out = <_TimelineItem>[];
+    var hs = 0, as = 0;
+    final chrono = events.reversed.toList();
+    for (final e in chrono) {
+      final isGoal = e.type == 'goal' || (e.type == 'penalty' && e.scoring);
+      final isPeriod = e.type == 'whistle' &&
+          (e.typeEn == 'نهاية الشوط الأول' || e.typeEn == 'نهاية الماتش');
+      final isShow = isGoal ||
+          e.type == 'yellow' ||
+          e.type == 'red' ||
+          e.type == 'sub' ||
+          (e.type == 'penalty' && !e.scoring);
+      if (!isShow && !isPeriod) continue;
+      final isHome = e.team == match.away
+          ? false
+          : (e.team == match.home || e.team.isEmpty);
+      if (isPeriod && out.isNotEmpty && out.last.isPeriod) continue;
+      if (isGoal) {
+        if (isHome) {
+          hs++;
+        } else {
+          as++;
+        }
+      }
+      out.add(_TimelineItem(
+          e, isGoal || isPeriod ? '$hs - $as' : '', isHome, isPeriod));
+    }
+    return out.reversed.toList(); // newest on top, like the reference
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = _items();
+    if (items.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 8),
+        child: Text('لسه مفيش أحداث مهمة في الماتش',
+            style: TextStyle(color: Ms10Colors.textMuted)),
+      );
+    }
+    return Column(children: [
+      for (final it in items) it.isPeriod ? _periodRow(it) : _eventRow(it),
+    ]);
+  }
+
+  Widget _line({Color color = const Color(0x1AFFFFFF)}) =>
+      Container(width: 1.5, color: color);
+
+  Widget _minutePill(_TimelineItem it) {
+    final isGoal = it.event.type == 'goal' ||
+        (it.event.type == 'penalty' && it.event.scoring);
+    return Container(
+      constraints: const BoxConstraints(minWidth: 38),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: Ms10Colors.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+            color: isGoal ? Ms10Colors.gold : const Color(0x33FFFFFF),
+            width: isGoal ? 1.4 : 1),
+      ),
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: Text(it.event.minute,
+            maxLines: 1,
+            softWrap: false,
+            style: TextStyle(
+                color: isGoal ? Ms10Colors.gold : Ms10Colors.cyan,
+                fontWeight: FontWeight.bold,
+                fontSize: 12)),
+      ),
+    );
+  }
+
+  Widget _eventRow(_TimelineItem it) {
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  children: [
-                    TeamLogo(url: m.homeLogo, name: m.homeAr, size: 44),
-                    const SizedBox(height: 6),
-                    Text(m.homeAr, textAlign: TextAlign.center),
-                  ],
-                ),
-              ),
-              Text(
-                (m.isPre) ? 'VS' : '${m.homeScore} - ${m.awayScore}',
-                style: const TextStyle(
-                    fontSize: 26, fontWeight: FontWeight.bold),
-              ),
-              Expanded(
-                child: Column(
-                  children: [
-                    TeamLogo(url: m.awayLogo, name: m.awayAr, size: 44),
-                    const SizedBox(height: 6),
-                    Text(m.awayAr, textAlign: TextAlign.center),
-                  ],
-                ),
-              ),
-            ],
+          // right side (first in RTL) = home
+          Expanded(
+            child: it.isHome
+                ? _eventContent(it, homeSide: true)
+                : const SizedBox(),
           ),
-          const SizedBox(height: 10),
-          status,
+          SizedBox(
+            width: 46,
+            child: Stack(children: [
+              Positioned.fill(child: Center(child: _line())),
+              Align(
+                  alignment: Alignment.center,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: _minutePill(it),
+                  )),
+            ]),
+          ),
+          Expanded(
+            child: it.isHome
+                ? const SizedBox()
+                : _eventContent(it, homeSide: false),
+          ),
         ],
       ),
     );
   }
 
-  Widget _formChip(String r) {
-    Color c;
-    String t;
-    switch (r) {
-      case 'W':
-        c = const Color(0xFF00C853);
-        t = 'ف';
-        break;
-      case 'D':
-        c = Ms10Colors.textMuted;
-        t = 'ت';
-        break;
-      default:
-        c = Ms10Colors.liveRed;
-        t = 'خ';
-    }
-    return Container(
-      width: 22,
-      height: 22,
-      margin: const EdgeInsets.symmetric(horizontal: 2),
-      decoration: BoxDecoration(color: c, shape: BoxShape.circle),
-      alignment: Alignment.center,
-      child: Text(t,
+  Widget _eventContent(_TimelineItem it, {required bool homeSide}) {
+    final e = it.event;
+    // icon sits toward the center line: in RTL that is the last child on the
+    // home (right) side and the first child on the away (left) side.
+    final align =
+        homeSide ? CrossAxisAlignment.end : CrossAxisAlignment.start;
+    switch (e.type) {
+      case 'goal':
+      case 'penalty':
+        final icon = Icon(Icons.sports_soccer,
+            size: 16, color: e.scoring ? Ms10Colors.gold : Ms10Colors.textMuted);
+        final name = Text(
+          e.player.isNotEmpty ? e.player : 'هدف',
+          textAlign: homeSide ? TextAlign.left : TextAlign.right,
           style: const TextStyle(
-              color: Colors.white,
-              fontSize: 11,
-              fontWeight: FontWeight.bold)),
-    );
+              color: Ms10Colors.textPrimary,
+              fontWeight: FontWeight.w700,
+              fontSize: 13.5),
+        );
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Column(crossAxisAlignment: align, children: [
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              if (!homeSide) ...[icon, const SizedBox(width: 6)],
+              Flexible(child: name),
+              if (homeSide) ...[const SizedBox(width: 6), icon],
+            ]),
+            if (e.player2.isNotEmpty)
+              Text('أسيست: ${e.player2}',
+                  style: const TextStyle(
+                      color: Ms10Colors.textMuted, fontSize: 11.5)),
+            if (it.scoreAfter.isNotEmpty)
+              Container(
+                margin: const EdgeInsets.only(top: 3),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: Ms10Colors.gold.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                      color: Ms10Colors.gold.withValues(alpha: 0.45)),
+                ),
+                child: Text(it.scoreAfter,
+                    style: const TextStyle(
+                        color: Ms10Colors.gold,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 11.5)),
+              ),
+            if (!e.scoring && e.type == 'penalty')
+              const Text('ضربة جزاء ضائعة',
+                  style: TextStyle(color: Ms10Colors.textMuted, fontSize: 11.5)),
+          ]),
+        );
+      case 'sub':
+        Widget line(String player, IconData icon, Color color, bool bold) {
+          final ic = Icon(icon, size: 15, color: color);
+          final tx = Flexible(
+            child: Text(player,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    color: color,
+                    fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
+                    fontSize: 12.5)),
+          );
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 1.5),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (!homeSide) ...[ic, const SizedBox(width: 5)],
+              tx,
+              if (homeSide) ...[const SizedBox(width: 5), ic],
+            ]),
+          );
+        }
+
+        final inName = e.player.isNotEmpty ? e.player : 'لاعب داخل';
+        final outName = e.player2.isNotEmpty ? e.player2 : 'لاعب خارج';
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Column(crossAxisAlignment: align, children: [
+            line(inName, Icons.arrow_upward, const Color(0xFF2ECC71), true),
+            line(outName, Icons.arrow_downward, Ms10Colors.liveRed, false),
+          ]),
+        );
+      default: // yellow / red
+        final color = e.type == 'red'
+            ? Ms10Colors.liveRed
+            : const Color(0xFFFFD54F);
+        final icon = Container(
+          width: 12,
+          height: 16,
+          decoration: BoxDecoration(
+              color: color, borderRadius: BorderRadius.circular(2.5)),
+        );
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Column(crossAxisAlignment: align, children: [
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              if (!homeSide) ...[icon, const SizedBox(width: 6)],
+              Flexible(
+                child: Text(e.player.isNotEmpty ? e.player : e.typeEn,
+                    style: const TextStyle(
+                        color: Ms10Colors.textPrimary,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13)),
+              ),
+              if (homeSide) ...[const SizedBox(width: 6), icon],
+            ]),
+          ]),
+        );
+    }
   }
 
-  Widget _standingSection(MatchDetail d) {
-    final h = d.homeStanding;
-    final a = d.awayStanding;
-    if (h == null && a == null) return const SizedBox.shrink();
-    Widget row(String team, TeamStandingInfo? s) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 5),
-        child: Row(
-          children: [
-            Expanded(child: Text(team, style: const TextStyle(fontSize: 13))),
-            if (s != null) ...[
-              _standChip('المركز ${s.rank}'),
-              const SizedBox(width: 6),
-              _standChip('${s.points} نقطة'),
-              if (s.played.isNotEmpty) ...[
-                const SizedBox(width: 6),
-                _standChip('لعب ${s.played}'),
+  Widget _periodRow(_TimelineItem it) {
+    final label = it.event.typeEn;
+    return SizedBox(
+      height: 44,
+      child: Stack(children: [
+        Positioned.fill(child: Center(child: _line())),
+        Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            decoration: BoxDecoration(
+              color: Ms10Colors.surface,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0x3300E5FF)),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Text(label,
+                  style: const TextStyle(
+                      color: Ms10Colors.textPrimary,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12)),
+              if (it.scoreAfter.isNotEmpty) ...[
+                const SizedBox(width: 8),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+                  decoration: BoxDecoration(
+                    gradient: Ms10Colors.gradient,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(it.scoreAfter,
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 11)),
+                ),
               ],
-            ] else
-              const Text('—',
-                  style: TextStyle(color: Ms10Colors.textMuted)),
-          ],
-        ),
-      );
-    }
-
-    return Column(
-      children: [
-        const LeagueHeader(title: 'ترتيب الدوري'),
-        Card(
-          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(children: [
-              row(widget.match.homeAr, h),
-              row(widget.match.awayAr, a),
             ]),
           ),
         ),
-      ],
-    );
-  }
-
-  Widget _standChip(String text) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: Ms10Colors.card,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Ms10Colors.purple.withValues(alpha: 0.4)),
-      ),
-      child: Text(text, style: const TextStyle(fontSize: 11)),
-    );
-  }
-
-  Widget _lineupSection(MatchDetail d) {
-    if (d.homeLineup.isEmpty && d.awayLineup.isEmpty) {
-      if (!widget.match.isPre) return const SizedBox.shrink();
-      return const Column(
-        children: [
-          LeagueHeader(title: 'التشكيلة'),
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: Text(
-              'التشكيلة الرسمية بتتأكد قبل الماتش بحوالي ساعة',
-              style: TextStyle(color: Ms10Colors.textMuted, fontSize: 12),
-            ),
-          ),
-        ],
-      );
-    }
-    Widget teamColumn(String team, String formation, List<LineupPlayer> ps) {
-      final starters = ps.where((p) => p.starter).toList();
-      final bench = ps.where((p) => !p.starter).toList();
-      return Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              formation.isNotEmpty ? '$team ($formation)' : team,
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-            ),
-            const SizedBox(height: 6),
-            ...starters.map((p) => Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 2),
-                  child: Text(
-                    '${p.number}. ${p.name}',
-                    style: const TextStyle(fontSize: 12),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                )),
-            if (bench.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              const Text('البدلاء',
-                  style:
-                      TextStyle(color: Ms10Colors.textMuted, fontSize: 11)),
-              ...bench.map((p) => Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 1),
-                    child: Text(
-                      '${p.number}. ${p.name}',
-                      style: const TextStyle(
-                          color: Ms10Colors.textMuted, fontSize: 11),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  )),
-            ],
-          ],
-        ),
-      );
-    }
-
-    return Column(
-      children: [
-        const LeagueHeader(title: 'التشكيلة'),
-        Card(
-          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                teamColumn(
-                    widget.match.homeAr, d.homeFormation, d.homeLineup),
-                const SizedBox(width: 12),
-                teamColumn(
-                    widget.match.awayAr, d.awayFormation, d.awayLineup),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _formSection(MatchDetail d) {
-    if (d.homeForm.isEmpty && d.awayForm.isEmpty) {
-      return const SizedBox.shrink();
-    }
-    return Column(
-      children: [
-        const LeagueHeader(title: 'الفورما (آخر المباريات)'),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          child: Column(
-            children: [
-              Row(children: [
-                Expanded(
-                    child: Text(widget.match.homeAr,
-                        style: const TextStyle(fontSize: 12))),
-                ...d.homeForm.map(_formChip),
-              ]),
-              const SizedBox(height: 6),
-              Row(children: [
-                Expanded(
-                    child: Text(widget.match.awayAr,
-                        style: const TextStyle(fontSize: 12))),
-                ...d.awayForm.map(_formChip),
-              ]),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  IconData _eventIcon(MatchEvent e) {
-    switch (e.type) {
-      case 'goal':
-        return Icons.sports_soccer;
-      case 'yellow':
-      case 'red':
-        return Icons.rectangle;
-      case 'sub':
-        return Icons.swap_horiz;
-      case 'penalty':
-        return Icons.sports;
-      case 'whistle':
-        return Icons.flag;
-      default:
-        return Icons.circle;
-    }
-  }
-
-  Color _eventColor(MatchEvent e) {
-    switch (e.type) {
-      case 'goal':
-        return Ms10Colors.cyan;
-      case 'yellow':
-        return Ms10Colors.gold;
-      case 'red':
-        return Ms10Colors.liveRed;
-      default:
-        return Ms10Colors.textMuted;
-    }
-  }
-
-  Widget _eventsSection(MatchDetail d) {
-    if (d.events.isEmpty) return const SizedBox.shrink();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const LeagueHeader(title: 'أحداث المباراة'),
-        ...d.events.map((e) => Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    width: 40,
-                    child: Text(e.minute,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                            color: Ms10Colors.textMuted, fontSize: 12)),
-                  ),
-                  Icon(_eventIcon(e), color: _eventColor(e), size: 16),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(e.typeEn,
-                            style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 13,
-                                color: _eventColor(e))),
-                        if (e.text.isNotEmpty)
-                          Text(e.text,
-                              style: const TextStyle(
-                                  color: Ms10Colors.textMuted, fontSize: 11)),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            )),
-      ],
-    );
-  }
-
-  Widget _statsSection(MatchDetail d) {
-    if (d.stats.isEmpty) return const SizedBox.shrink();
-    return Column(
-      children: [
-        const LeagueHeader(title: 'الإحصائيات'),
-        Card(
-          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              children: d.stats
-                  .map((s) => Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 5),
-                        child: Row(
-                          children: [
-                            SizedBox(
-                                width: 44,
-                                child: Text(s.homeVal,
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                        fontWeight: FontWeight.bold))),
-                            Expanded(
-                              child: Text(s.labelAr,
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                      color: Ms10Colors.textMuted,
-                                      fontSize: 12)),
-                            ),
-                            SizedBox(
-                                width: 44,
-                                child: Text(s.awayVal,
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                        fontWeight: FontWeight.bold))),
-                          ],
-                        ),
-                      ))
-                  .toList(),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _h2hSection(MatchDetail d) {
-    if (d.h2hGames.isEmpty) return const SizedBox.shrink();
-    final fmt = DateFormat('yyyy/M/d', 'ar');
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const LeagueHeader(title: 'المواجهات المباشرة'),
-        if (d.h2hSummary.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-            child: Text(d.h2hSummary,
-                style:
-                    const TextStyle(color: Ms10Colors.textMuted, fontSize: 12)),
-          ),
-        if (_h2hScorers != null && _h2hScorers!.isNotEmpty)
-          Card(
-            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('هداف المواجهات',
-                      style:
-                          TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                  const SizedBox(height: 6),
-                  ..._h2hScorers!.map((s) => Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 2),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text('${s.name} (${s.team})',
-                                  style: const TextStyle(fontSize: 12),
-                                  overflow: TextOverflow.ellipsis),
-                            ),
-                            Text('⚽ ${s.goals}',
-                                style: const TextStyle(
-                                    color: Ms10Colors.cyan,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 12)),
-                          ],
-                        ),
-                      )),
-                ],
-              ),
-            ),
-          ),
-        ...d.h2hGames.take(6).map((g) => Container(
-              margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: Ms10Colors.card,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 76,
-                    child: Text(
-                        g.date != null ? fmt.format(g.date!.toLocal()) : '',
-                        style: const TextStyle(
-                            color: Ms10Colors.textMuted, fontSize: 11)),
-                  ),
-                  Expanded(
-                    child: Text('${g.homeTeam} × ${g.awayTeam}',
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 12)),
-                  ),
-                  Text('${g.homeScore} - ${g.awayScore}',
-                      style: const TextStyle(fontWeight: FontWeight.bold)),
-                ],
-              ),
-            )),
-      ],
+      ]),
     );
   }
 }

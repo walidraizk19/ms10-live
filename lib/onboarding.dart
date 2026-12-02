@@ -87,45 +87,61 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       children: [
         _header('اختار بطولاتك المفضلة', 'هنظهرهملك الأول في كل مرة تفتح'),
         Expanded(
-          child: GridView.count(
-            crossAxisCount: 2,
-            childAspectRatio: 2.4,
-            crossAxisSpacing: 10,
-            mainAxisSpacing: 10,
-            children: leagues.map((l) {
-              final sel = _leagues.contains(l.slug);
-              return InkWell(
-                borderRadius: BorderRadius.circular(14),
-                onTap: () => setState(() {
-                  if (sel) {
-                    _leagues.remove(l.slug);
-                  } else {
-                    _leagues.add(l.slug);
-                  }
-                }),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 150),
-                  decoration: BoxDecoration(
-                    gradient: sel ? Ms10Colors.gradient : null,
-                    color: sel ? null : Ms10Colors.card,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                        color: sel
-                            ? Colors.transparent
-                            : const Color(0x1AFFFFFF)),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    l.nameAr,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: sel ? Colors.white : Ms10Colors.textPrimary,
-                    ),
-                  ),
+          child: ListView(
+            children: [
+              for (final section in leagueGroups()) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(2, 14, 2, 8),
+                  child: Text(section.key,
+                      style: const TextStyle(
+                          color: Ms10Colors.cyan,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14)),
                 ),
-              );
-            }).toList(),
+                GridView.count(
+                  crossAxisCount: 2,
+                  childAspectRatio: 2.4,
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 10,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  children: section.value.map((l) {
+                    final sel = _leagues.contains(l.slug);
+                    return InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () => setState(() {
+                        if (sel) {
+                          _leagues.remove(l.slug);
+                        } else {
+                          _leagues.add(l.slug);
+                        }
+                      }),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 150),
+                        decoration: BoxDecoration(
+                          gradient: sel ? Ms10Colors.gradient : null,
+                          color: sel ? null : Ms10Colors.card,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                              color: sel
+                                  ? Colors.transparent
+                                  : const Color(0x1AFFFFFF)),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          l.nameAr,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: sel ? Colors.white : Ms10Colors.textPrimary,
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ],
+            ],
           ),
         ),
         SizedBox(

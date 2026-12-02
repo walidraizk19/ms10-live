@@ -11,13 +11,30 @@ class TournamentsTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GridView.count(
+    return ListView(
       padding: const EdgeInsets.all(14),
-      crossAxisCount: 2,
-      childAspectRatio: 1.35,
-      crossAxisSpacing: 12,
-      mainAxisSpacing: 12,
-      children: leagues.map((l) => _LeagueTile(league: l)).toList(),
+      children: [
+        for (final section in leagueGroups()) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(2, 8, 2, 8),
+            child: Text(section.key,
+                style: const TextStyle(
+                    color: Ms10Colors.cyan,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14)),
+          ),
+          GridView.count(
+            crossAxisCount: 2,
+            childAspectRatio: 1.35,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            children:
+                section.value.map((l) => _LeagueTile(league: l)).toList(),
+          ),
+        ],
+      ],
     );
   }
 }

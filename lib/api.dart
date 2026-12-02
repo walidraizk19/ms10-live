@@ -83,6 +83,8 @@ class EspnApi {
         away: awayName,
         homeAr: teamNameAr(homeName),
         awayAr: teamNameAr(awayName),
+        homeId: (homeTeam['id'] ?? '').toString(),
+        awayId: (awayTeam['id'] ?? '').toString(),
         homeScore: (home['score'] ?? '').toString(),
         awayScore: (away['score'] ?? '').toString(),
         state: type['state'] as String? ?? 'pre',
@@ -253,6 +255,19 @@ const _statLabelsAr = <String, String>{
   'goalKicks': 'ضربات مرمى',
 };
 
+/// 'IPS leads series 5-0' -> 'إيبسويتش تاون متقدم في المواجهات 5-0';
+/// 'Series tied 2-2' -> 'المواجهات متعادلة 2-2'. Unknown shapes pass through.
+String _seriesAr(String raw) {
+  final lead =
+      RegExp(r'^([A-Z]{2,4}) leads series ([0-9-]+)').firstMatch(raw);
+  if (lead != null) {
+    return 'متقدم في المواجهات ${lead.group(2)}';
+  }
+  final tied = RegExp(r'^[Ss]eries tied ([0-9-]+)').firstMatch(raw);
+  if (tied != null) return 'المواجهات متعادلة ${tied.group(1)}';
+  return raw;
+}
+
 String _eventTypeAr(String typeEn, String typeType) {
   final t = '$typeEn $typeType'.toLowerCase();
   if (t.contains('penalty') && t.contains('goal')) return 'هدف ضربة جزاء';
@@ -263,9 +278,11 @@ String _eventTypeAr(String typeEn, String typeType) {
   if (t.contains('penalty') && t.contains('miss')) return 'ضربة جزاء ضائعة';
   if (t.contains('penalty')) return 'ضربة جزاء';
   if (t.contains('var')) return 'مراجعة VAR';
+  if (t.contains('delay')) return 'توقف';
   if (t.contains('kickoff') || t.contains('start')) return 'بداية';
   if (t.contains('halftime')) return 'نهاية الشوط الأول';
-  if (t.contains('end') || t.contains('fulltime')) return 'نهاية';
+  if (t.contains('end') && t.contains('1st')) return 'نهاية الشوط الأول';
+  if (t.contains('end') || t.contains('fulltime')) return 'نهاية الماتش';
   if (t.contains('delay')) return 'توقف';
   return typeEn;
 }
@@ -277,6 +294,7 @@ String _eventCategory(String typeEn, String typeType) {
   if (t.contains('red')) return 'red';
   if (t.contains('substitution')) return 'sub';
   if (t.contains('penalty')) return 'penalty';
+  if (t.contains('delay')) return 'other';
   if (t.contains('half') || t.contains('start') || t.contains('end') || t.contains('kick')) {
     return 'whistle';
   }
@@ -345,12 +363,21 @@ class EspnDetailApi {
       final em = e as Map<String, dynamic>;
       final typeEn = (em['type'] as Map?)?['text'] as String? ?? '';
       final typeType = (em['type'] as Map?)?['type'] as String? ?? '';
+      String partName(int i) {
+        final parts = (em['participants'] as List?) ?? const [];
+        if (i >= parts.length) return '';
+        return ((((parts[i] as Map)['athlete'] as Map?)?['displayName']) ?? '')
+            .toString();
+      }
       events.add(MatchEvent(
         type: _eventCategory(typeEn, typeType),
         typeEn: _eventTypeAr(typeEn, typeType),
         minute: ((em['clock'] as Map?)?['displayValue'] ?? '').toString(),
         text: em['text'] as String? ?? '',
         scoring: em['scoringPlay'] == true,
+        player: partName(0),
+        player2: partName(1),
+        team: ((em['team'] as Map?)?['displayName'] ?? '').toString(),
       ));
     }
 
@@ -413,9 +440,9 @@ class EspnDetailApi {
     if (ss.isNotEmpty) {
       final s0 = ss.first as Map<String, dynamic>;
       final rawSummary = (s0['summary'] ?? '').toString();
-      h2hSummary = rawSummary.isNotEmpty
+      h2hSummary = _seriesAr(rawSummary.isNotEmpty
           ? rawSummary
-          : (s0['shortSummary'] ?? '').toString();
+          : (s0['shortSummary'] ?? '').toString());
       for (final g in (s0['events'] as List? ?? const [])) {
         final gm = g as Map<String, dynamic>;
         // ESPN puts competitors directly on the game; keep a fallback for the nested shape
@@ -440,6 +467,7 @@ class EspnDetailApi {
         }
         h2hGames.add(H2HGame(
           id: (gm['id'] ?? '').toString(),
+          leagueAr: (gm['competitionName'] ?? '').toString(),
           date: DateTime.tryParse((gm['date'] ?? gm['gameDate'] ?? '').toString()),
           homeTeam: homeT,
           awayTeam: awayT,
@@ -483,6 +511,47 @@ class EspnDetailApi {
         return out;
       }
       return <String>[];
+    }
+
+    // detailed recent games per team (opponent, score, competition)
+    List<FormGame> parseFormGames(String teamId) {
+      final l5 = (data['lastFiveGames'] as List?) ?? const [];
+      for (final entry in l5) {
+        final em = entry as Map<String, dynamic>;
+        final tid = ((em['team'] as Map?)?['id'] ?? '').toString();
+        if (tid != teamId) continue;
+        final out = <FormGame>[];
+        for (final ev in (em['events'] as List? ?? const [])) {
+          final vm = ev as Map<String, dynamic>;
+          final hs = num.tryParse((vm['homeTeamScore'] ?? '').toString());
+          final as_ = num.tryParse((vm['awayTeamScore'] ?? '').toString());
+          if (hs == null || as_ == null) continue;
+          final atHome = (vm['atVs'] ?? '').toString() != '@';
+          var result = (vm['gameResult'] ?? '').toString().toUpperCase();
+          if (!['W', 'D', 'L'].contains(result)) {
+            if (hs == as_) {
+              result = 'D';
+            } else if ((hs > as_) == atHome) {
+              result = 'W';
+            } else {
+              result = 'L';
+            }
+          }
+          out.add(FormGame(
+            id: (vm['id'] ?? '').toString(),
+            date: DateTime.tryParse((vm['gameDate'] ?? '').toString()),
+            opponent: ((vm['opponent'] as Map?)?['displayName'] ?? '').toString(),
+            opponentLogo: (vm['opponent'] as Map?)?['logo']?.toString(),
+            atHome: atHome,
+            result: result,
+            scoreFor: atHome ? hs.toInt() : as_.toInt(),
+            scoreAgainst: atHome ? as_.toInt() : hs.toInt(),
+            competition: (vm['competitionName'] ?? '').toString(),
+          ));
+        }
+        return out;
+      }
+      return <FormGame>[];
     }
 
     // team ids and names from header
@@ -570,6 +639,40 @@ class EspnDetailApi {
       return '';
     }
 
+    // stadium + referee (referee usually confirmed near kickoff)
+    String parseVenue() {
+      final v = ((data['gameInfo'] as Map?)?['venue'] as Map?);
+      if (v == null) return '';
+      final name = (v['fullName'] ?? '').toString();
+      final city = ((v['address'] as Map?)?['city'] ?? '').toString();
+      if (name.isEmpty) return '';
+      return city.isNotEmpty && !name.contains(city) ? '$name, $city' : name;
+    }
+
+    String parseReferee() {
+      List? offs = (data['officials'] as List?);
+      if (offs == null || offs.isEmpty) {
+        final comps = ((data['header'] as Map?)?['competitions'] as List?);
+        if (comps != null && comps.isNotEmpty) {
+          offs = (comps.first as Map)['officials'] as List?;
+        }
+      }
+      if (offs == null) return '';
+      String first = '';
+      for (final o in offs) {
+        final om = o as Map<String, dynamic>;
+        final name = (om['displayName'] ?? '').toString();
+        if (name.isEmpty) continue;
+        if (first.isEmpty) first = name;
+        final pos = ((om['position'] as Map?)?['displayName'] ??
+                (om['position'] ?? ''))
+            .toString()
+            .toLowerCase();
+        if (pos.contains('referee') && !pos.contains('assistant')) return name;
+      }
+      return first;
+    }
+
     return MatchDetail(
       events: events.reversed.toList(),
       stats: stats,
@@ -577,12 +680,16 @@ class EspnDetailApi {
       h2hGames: h2hGames.reversed.toList(),
       homeForm: parseForm(0, homeId),
       awayForm: parseForm(1, awayId),
+      homeFormGames: parseFormGames(homeId),
+      awayFormGames: parseFormGames(awayId),
       homeStanding: findStanding(homeId, homeName),
       awayStanding: findStanding(awayId, awayName),
       homeFormation: formationOf('home'),
       awayFormation: formationOf('away'),
       homeLineup: parseLineup('home'),
       awayLineup: parseLineup('away'),
+      venue: parseVenue(),
+      referee: parseReferee(),
     );
   }
 
@@ -610,20 +717,49 @@ class EspnDetailApi {
             if (t.contains('own goal')) continue;
             final parts = (em['participants'] as List? ?? const []);
             if (parts.isEmpty) continue;
-            final name = (((parts.first as Map)['athlete'] as Map?)?
-                        ['displayName'] ??
-                    '')
-                .toString();
+            final athlete = (parts.first as Map)['athlete'] as Map? ?? const {};
+            final name = (athlete['displayName'] ?? '').toString();
             if (name.isEmpty) continue;
+            final athleteId = (athlete['id'] ?? '').toString();
             final team = ((em['team'] as Map?)?['displayName'] ?? '').toString();
             final prev = counts[name];
             counts[name] = H2HScorer(
-                name: name, team: team, goals: (prev?.goals ?? 0) + 1);
+                id: athleteId,
+                name: name,
+                team: team,
+                goals: (prev?.goals ?? 0) + 1);
           }
         }).catchError((_) {}));
     await Future.wait(futures);
     final out = counts.values.toList()
       ..sort((a, b) => b.goals.compareTo(a.goals));
     return out.take(3).toList();
+  }
+
+  /// Season top scorer per team via the server proxy (ESPN roster + core
+  /// athlete statistics). Returns null values when a team has no data.
+  static Future<Map<String, KeyPlayer?>> keyPlayers(
+      String slug, String homeId, String awayId) async {
+    final res = await http
+        .get(Uri.parse('$_base/scorers?slug=$slug&home=$homeId&away=$awayId'))
+        .timeout(const Duration(seconds: 25));
+    if (res.statusCode != 200) {
+      throw ApiException('scorers $slug: HTTP ${res.statusCode}');
+    }
+    KeyPlayer? parse(dynamic v) {
+      if (v is! Map) return null;
+      final name = (v['name'] ?? '').toString();
+      if (name.isEmpty) return null;
+      int n(String k) => (v[k] as num? ?? 0).toInt();
+      return KeyPlayer(
+          id: (v['id'] ?? '').toString(),
+          name: name,
+          goals: n('goals'),
+          assists: n('assists'),
+          apps: n('apps'));
+    }
+
+    final d = json.decode(res.body) as Map<String, dynamic>;
+    return {'home': parse(d['home']), 'away': parse(d['away'])};
   }
 }

@@ -3,17 +3,60 @@ import 'models.dart';
 String _logo(String id) =>
     'https://a.espncdn.com/i/leaguelogos/soccer/500-dark/$id.png';
 
+// Every slug below was verified live against ESPN's scoreboard endpoint
+// (200 + valid leagues/events payload) before being listed.
 final leagues = <LeagueDef>[
-  LeagueDef('eng.1', 'الدوري الإنجليزي', logoUrl: _logo('23')),
-  LeagueDef('esp.1', 'الدوري الإسباني', logoUrl: _logo('15')),
-  LeagueDef('ita.1', 'الدوري الإيطالي', logoUrl: _logo('12')),
-  LeagueDef('ger.1', 'الدوري الألماني', logoUrl: _logo('10')),
-  LeagueDef('fra.1', 'الدوري الفرنسي', logoUrl: _logo('9')),
-  LeagueDef('uefa.champions', 'دوري أبطال أوروبا', logoUrl: _logo('2')),
-  LeagueDef('uefa.europa', 'الدوري الأوروبي', logoUrl: _logo('2310')),
-  LeagueDef('caf.champions', 'دوري أبطال إفريقيا', logoUrl: _logo('2391')),
-  const LeagueDef('egy.1', 'الدوري المصري', viaEgyptApi: true),
+  // مصر
+  const LeagueDef('egy.1', 'الدوري المصري', viaEgyptApi: true, group: 'مصر'),
+  // إنجلترا
+  LeagueDef('eng.1', 'الدوري الإنجليزي', logoUrl: _logo('23'), group: 'إنجلترا'),
+  LeagueDef('eng.2', 'التشامبيونشيب', logoUrl: _logo('24'), group: 'إنجلترا'),
+  LeagueDef('eng.fa', 'كأس الاتحاد الإنجليزي', logoUrl: _logo('40'), group: 'إنجلترا'),
+  LeagueDef('eng.league_cup', 'كأس الرابطة الإنجليزية', logoUrl: _logo('41'), group: 'إنجلترا'),
+  // إسبانيا
+  LeagueDef('esp.1', 'الدوري الإسباني', logoUrl: _logo('15'), group: 'إسبانيا'),
+  LeagueDef('esp.2', 'الدوري الإسباني الدرجة الثانية', logoUrl: _logo('107'), group: 'إسبانيا'),
+  LeagueDef('esp.copa_del_rey', 'كأس ملك إسبانيا', logoUrl: _logo('80'), group: 'إسبانيا'),
+  // إيطاليا
+  LeagueDef('ita.1', 'الدوري الإيطالي', logoUrl: _logo('12'), group: 'إيطاليا'),
+  LeagueDef('ita.coppa_italia', 'كأس إيطاليا', logoUrl: _logo('2192'), group: 'إيطاليا'),
+  // ألمانيا
+  LeagueDef('ger.1', 'الدوري الألماني', logoUrl: _logo('10'), group: 'ألمانيا'),
+  LeagueDef('ger.dfb_pokal', 'كأس ألمانيا', logoUrl: _logo('2061'), group: 'ألمانيا'),
+  // فرنسا
+  LeagueDef('fra.1', 'الدوري الفرنسي', logoUrl: _logo('9'), group: 'فرنسا'),
+  LeagueDef('fra.coupe_de_france', 'كأس فرنسا', logoUrl: _logo('182'), group: 'فرنسا'),
+  // أوروبا
+  LeagueDef('uefa.champions', 'دوري أبطال أوروبا', logoUrl: _logo('2'), group: 'أوروبا'),
+  LeagueDef('uefa.europa', 'الدوري الأوروبي', logoUrl: _logo('2310'), group: 'أوروبا'),
+  LeagueDef('uefa.europa.conf', 'دوري المؤتمر الأوروبي', logoUrl: _logo('20296'), group: 'أوروبا'),
+  // إفريقيا
+  LeagueDef('caf.champions', 'دوري أبطال إفريقيا', logoUrl: _logo('2391'), group: 'إفريقيا'),
+  const LeagueDef('caf.confed', 'كأس الكونفيدرالية الإفريقية', group: 'إفريقيا'),
+  // دوريات أخرى
+  LeagueDef('por.1', 'الدوري البرتغالي', logoUrl: _logo('14'), group: 'دوريات أخرى'),
+  LeagueDef('ned.1', 'الدوري الهولندي', logoUrl: _logo('11'), group: 'دوريات أخرى'),
+  LeagueDef('bel.1', 'الدوري البلجيكي', logoUrl: _logo('6'), group: 'دوريات أخرى'),
+  LeagueDef('sco.1', 'الدوري الاسكتلندي', logoUrl: _logo('45'), group: 'دوريات أخرى'),
+  LeagueDef('tur.1', 'الدوري التركي', logoUrl: _logo('18'), group: 'دوريات أخرى'),
+  LeagueDef('usa.1', 'الدوري الأمريكي MLS', logoUrl: _logo('19'), group: 'دوريات أخرى'),
+  // العالم
+  LeagueDef('fifa.cwc', 'كأس العالم للأندية', logoUrl: _logo('1932'), group: 'العالم'),
 ];
+
+/// Ordered (group, leagues) sections for pickers.
+List<MapEntry<String, List<LeagueDef>>> leagueGroups() {
+  final order = <String>[];
+  final byGroup = <String, List<LeagueDef>>{};
+  for (final l in leagues) {
+    final g = l.group.isEmpty ? 'أخرى' : l.group;
+    byGroup.putIfAbsent(g, () {
+      order.add(g);
+      return [];
+    }).add(l);
+  }
+  return [for (final g in order) MapEntry(g, byGroup[g]!)];
+}
 
 String leagueNameAr(String slug, {String? fallback}) {
   for (final l in leagues) {

@@ -1,5 +1,7 @@
 class FootyMatch {
   final String id;
+  final String homeId; // ESPN team id, '' when unknown
+  final String awayId;
   final String leagueSlug;
   final String leagueAr;
   final String home;
@@ -18,6 +20,8 @@ class FootyMatch {
 
   const FootyMatch({
     required this.id,
+    this.homeId = '',
+    this.awayId = '',
     required this.leagueSlug,
     required this.leagueAr,
     required this.home,
@@ -89,9 +93,10 @@ class LeagueDef {
   final String nameAr;
   final bool viaEgyptApi;
   final String? logoUrl;
+  final String group; // country / confederation (Arabic), '' = ungrouped
 
   const LeagueDef(this.slug, this.nameAr,
-      {this.viaEgyptApi = false, this.logoUrl});
+      {this.viaEgyptApi = false, this.logoUrl, this.group = ''});
 }
 
 class MatchEvent {
@@ -100,6 +105,9 @@ class MatchEvent {
   final String minute;
   final String text;
   final bool scoring;
+  final String player; // scorer / booked player / player coming on
+  final String player2; // assist / player going off
+  final String team; // team display name
 
   const MatchEvent({
     required this.type,
@@ -107,6 +115,9 @@ class MatchEvent {
     required this.minute,
     required this.text,
     required this.scoring,
+    this.player = '',
+    this.player2 = '',
+    this.team = '',
   });
 }
 
@@ -173,11 +184,125 @@ class TeamStandingInfo {
 }
 
 class H2HScorer {
+  final String id; // ESPN athlete id, '' when unknown
   final String name;
   final String team;
   final int goals;
 
-  const H2HScorer({required this.name, required this.team, required this.goals});
+  const H2HScorer(
+      {this.id = '',
+      required this.name,
+      required this.team,
+      required this.goals});
+
+  String get photo => id.isEmpty
+      ? ''
+      : 'https://a.espncdn.com/i/headshots/soccer/players/full/$id.png';
+}
+
+/// Season league stats for a team's top scorer (ESPN core statistics).
+class KeyPlayer {
+  final String id;
+  final String name;
+  final int goals;
+  final int assists;
+  final int apps;
+
+  const KeyPlayer({
+    this.id = '',
+    required this.name,
+    this.goals = 0,
+    this.assists = 0,
+    this.apps = 0,
+  });
+
+  String get photo => id.isEmpty
+      ? ''
+      : 'https://a.espncdn.com/i/headshots/soccer/players/full/$id.png';
+}
+
+/// One recent match of a team (from ESPN lastFiveGames), team-perspective.
+class FormGame {
+  final String id;
+  final DateTime? date;
+  final String opponent;
+  final String? opponentLogo;
+  final bool atHome;
+  final String result; // W / D / L
+  final int scoreFor;
+  final int scoreAgainst;
+  final String competition; // e.g. "2026-27 English Premier League"
+
+  const FormGame({
+    this.id = '',
+    this.date,
+    required this.opponent,
+    this.opponentLogo,
+    required this.atHome,
+    required this.result,
+    required this.scoreFor,
+    required this.scoreAgainst,
+    this.competition = '',
+  });
+}
+
+/// Outcome-style stats computed from a team's recent [FormGame]s.
+class OutcomeStats {
+  final int games;
+  final int wins;
+  final int draws;
+  final int losses;
+  final int btts; // both teams scored
+  final int over25;
+  final int winOrDraw;
+  final int cleanSheets;
+  final double goalsForAvg;
+  final double goalsAgainstAvg;
+
+  const OutcomeStats({
+    required this.games,
+    required this.wins,
+    required this.draws,
+    required this.losses,
+    required this.btts,
+    required this.over25,
+    required this.winOrDraw,
+    required this.cleanSheets,
+    required this.goalsForAvg,
+    required this.goalsAgainstAvg,
+  });
+
+  factory OutcomeStats.fromGames(List<FormGame> games) {
+    if (games.isEmpty) {
+      return const OutcomeStats(
+          games: 0, wins: 0, draws: 0, losses: 0, btts: 0, over25: 0,
+          winOrDraw: 0, cleanSheets: 0, goalsForAvg: 0, goalsAgainstAvg: 0);
+    }
+    var w = 0, d = 0, l = 0, b = 0, o = 0, cs = 0, gf = 0, ga = 0;
+    for (final g in games) {
+      if (g.result == 'W') w++;
+      if (g.result == 'D') d++;
+      if (g.result == 'L') l++;
+      if (g.scoreFor > 0 && g.scoreAgainst > 0) b++;
+      if (g.scoreFor + g.scoreAgainst > 2) o++;
+      if (g.scoreAgainst == 0) cs++;
+      gf += g.scoreFor;
+      ga += g.scoreAgainst;
+    }
+    final n = games.length;
+    return OutcomeStats(
+      games: n,
+      wins: w,
+      draws: d,
+      losses: l,
+      btts: b,
+      over25: o,
+      winOrDraw: w + d,
+      cleanSheets: cs,
+      goalsForAvg: gf / n,
+      goalsAgainstAvg: ga / n,
+    );
+  }
 }
 
 class MatchDetail {
@@ -187,12 +312,16 @@ class MatchDetail {
   final List<H2HGame> h2hGames;
   final List<String> homeForm; // e.g. [W, D, L] newest last
   final List<String> awayForm;
+  final List<FormGame> homeFormGames;
+  final List<FormGame> awayFormGames;
   final TeamStandingInfo? homeStanding;
   final TeamStandingInfo? awayStanding;
   final String homeFormation;
   final String awayFormation;
   final List<LineupPlayer> homeLineup;
   final List<LineupPlayer> awayLineup;
+  final String venue; // stadium name (+ city)
+  final String referee; // empty when not confirmed yet
 
   const MatchDetail({
     required this.events,
@@ -201,12 +330,16 @@ class MatchDetail {
     required this.h2hGames,
     required this.homeForm,
     required this.awayForm,
+    this.homeFormGames = const [],
+    this.awayFormGames = const [],
     this.homeStanding,
     this.awayStanding,
     this.homeFormation = '',
     this.awayFormation = '',
     this.homeLineup = const [],
     this.awayLineup = const [],
+    this.venue = '',
+    this.referee = '',
   });
 }
 

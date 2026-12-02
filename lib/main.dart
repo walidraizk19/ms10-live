@@ -72,10 +72,14 @@ class _HomeShellState extends State<HomeShell> {
       final qp = Uri.base.queryParameters;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
+        final tabIdx = int.tryParse(qp['tab'] ?? '');
         Navigator.of(context).push(MaterialPageRoute(
             builder: (_) => MatchDetailPage(
+                initialTab: tabIdx,
                 match: FootyMatch(
               id: qp['event'] ?? '401879222',
+              homeId: qp['hid'] ?? '',
+              awayId: qp['aid'] ?? '',
               leagueSlug: qp['slug'] ?? 'eng.1',
               leagueAr: 'الدوري الإنجليزي',
               home: qp['home'] ?? 'Chelsea',
