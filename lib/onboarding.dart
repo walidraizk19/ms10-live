@@ -3,6 +3,7 @@ import 'api.dart';
 import 'leagues.dart';
 import 'models.dart';
 import 'prefs.dart';
+import 'notifications.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -42,6 +43,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Future<void> _finish() async {
     await Prefs.save(leagueSlugs: _leagues.toList(), team: _team);
+    NotificationsService.syncSubscriptions();
     widget.onDone();
   }
 

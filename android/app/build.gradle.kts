@@ -61,6 +61,9 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName("release")
+            // 2GB build box: R8 dies on metaspace; v1.0.0 shipped unminified.
+            isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
 }
@@ -73,4 +76,11 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+// 2GB build box: run javac in a forked process with its own heap so the
+// Gradle daemon does not OOM during compileReleaseJavaWithJavac.
+tasks.withType<JavaCompile>().configureEach {
+    options.isFork = true
+    options.forkOptions.jvmArgs = listOf("-Xmx384m", "-XX:MaxMetaspaceSize=96m")
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'notifications.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -16,6 +17,8 @@ import 'news_tab.dart';
 import 'standings_tab.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  NotificationsService.init();
   runApp(const Ms10LiveApp());
 }
 
