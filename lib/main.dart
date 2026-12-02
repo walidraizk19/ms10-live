@@ -69,24 +69,25 @@ class _HomeShellState extends State<HomeShell> {
       });
     }
     if (Uri.base.queryParameters['demo'] == 'detail') {
+      final qp = Uri.base.queryParameters;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         Navigator.of(context).push(MaterialPageRoute(
             builder: (_) => MatchDetailPage(
                 match: FootyMatch(
-              id: '401879222',
-              leagueSlug: 'eng.1',
+              id: qp['event'] ?? '401879222',
+              leagueSlug: qp['slug'] ?? 'eng.1',
               leagueAr: 'الدوري الإنجليزي',
-              home: 'Chelsea',
-              away: 'Crystal Palace',
-              homeAr: 'تشيلسي',
-              awayAr: 'كريستال بالاس',
-              homeScore: '1',
-              awayScore: '0',
-              state: 'in',
-              minute: "67'",
+              home: qp['home'] ?? 'Chelsea',
+              away: qp['away'] ?? 'Crystal Palace',
+              homeAr: qp['homeAr'] ?? 'تشيلسي',
+              awayAr: qp['awayAr'] ?? 'كريستال بالاس',
+              homeScore: qp['hs'] ?? '0',
+              awayScore: qp['as'] ?? '0',
+              state: qp['state'] ?? 'pre',
+              minute: qp['minute'] ?? '',
               detail: '',
-              startUtc: DateTime.now().subtract(const Duration(minutes: 67)),
+              startUtc: DateTime.now().add(const Duration(hours: 3)),
             ))));
       });
     }

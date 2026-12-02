@@ -500,7 +500,10 @@ class _EgyptLiveSectionState extends State<EgyptLiveSection>
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(children: [
-        ...ms.map((m) => MatchCard(m: m, onTap: () {})),
+        ...ms.map((m) => MatchCard(
+            m: m,
+            onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => MatchDetailPage(match: m))))),
         const SizedBox(height: 20),
       ]),
     );

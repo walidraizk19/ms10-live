@@ -125,6 +125,7 @@ class TeamStatLine {
 }
 
 class H2HGame {
+  final String id;
   final DateTime? date;
   final String homeTeam;
   final String awayTeam;
@@ -133,6 +134,7 @@ class H2HGame {
   final String leagueAr;
 
   const H2HGame({
+    this.id = '',
     this.date,
     required this.homeTeam,
     required this.awayTeam,
@@ -142,6 +144,42 @@ class H2HGame {
   });
 }
 
+class LineupPlayer {
+  final String name;
+  final String position;
+  final String number;
+  final bool starter;
+
+  const LineupPlayer({
+    required this.name,
+    required this.position,
+    required this.number,
+    required this.starter,
+  });
+}
+
+class TeamStandingInfo {
+  final String rank;
+  final String points;
+  final String record; // e.g. 9-2-1 (W-D-L as provider gives)
+  final String played;
+
+  const TeamStandingInfo({
+    required this.rank,
+    required this.points,
+    required this.record,
+    required this.played,
+  });
+}
+
+class H2HScorer {
+  final String name;
+  final String team;
+  final int goals;
+
+  const H2HScorer({required this.name, required this.team, required this.goals});
+}
+
 class MatchDetail {
   final List<MatchEvent> events;
   final List<TeamStatLine> stats;
@@ -149,6 +187,12 @@ class MatchDetail {
   final List<H2HGame> h2hGames;
   final List<String> homeForm; // e.g. [W, D, L] newest last
   final List<String> awayForm;
+  final TeamStandingInfo? homeStanding;
+  final TeamStandingInfo? awayStanding;
+  final String homeFormation;
+  final String awayFormation;
+  final List<LineupPlayer> homeLineup;
+  final List<LineupPlayer> awayLineup;
 
   const MatchDetail({
     required this.events,
@@ -157,6 +201,12 @@ class MatchDetail {
     required this.h2hGames,
     required this.homeForm,
     required this.awayForm,
+    this.homeStanding,
+    this.awayStanding,
+    this.homeFormation = '',
+    this.awayFormation = '',
+    this.homeLineup = const [],
+    this.awayLineup = const [],
   });
 }
 

@@ -17,6 +17,7 @@ class MatchDetailPage extends StatefulWidget {
 
 class _MatchDetailPageState extends State<MatchDetailPage> {
   MatchDetail? _detail;
+  List<H2HScorer>? _h2hScorers;
   bool _failed = false;
   Timer? _timer;
 
@@ -45,9 +46,19 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
           _failed = false;
         });
       }
+      _loadScorers(d);
     } catch (_) {
       if (mounted) setState(() => _failed = _detail == null);
     }
+  }
+
+  Future<void> _loadScorers(MatchDetail d) async {
+    if (d.h2hGames.isEmpty) return;
+    try {
+      final s = await EspnDetailApi.h2hTopScorers(
+          widget.match.leagueSlug, d.h2hGames);
+      if (mounted) setState(() => _h2hScorers = s);
+    } catch (_) {}
   }
 
   @override
@@ -71,7 +82,9 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
                 child: LoadingView(),
               )
             else ...[
+              _standingSection(_detail!),
               _formSection(_detail!),
+              _lineupSection(_detail!),
               _eventsSection(_detail!),
               _statsSection(_detail!),
               _h2hSection(_detail!),
@@ -176,6 +189,140 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
               color: Colors.white,
               fontSize: 11,
               fontWeight: FontWeight.bold)),
+    );
+  }
+
+  Widget _standingSection(MatchDetail d) {
+    final h = d.homeStanding;
+    final a = d.awayStanding;
+    if (h == null && a == null) return const SizedBox.shrink();
+    Widget row(String team, TeamStandingInfo? s) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 5),
+        child: Row(
+          children: [
+            Expanded(child: Text(team, style: const TextStyle(fontSize: 13))),
+            if (s != null) ...[
+              _standChip('المركز ${s.rank}'),
+              const SizedBox(width: 6),
+              _standChip('${s.points} نقطة'),
+              if (s.played.isNotEmpty) ...[
+                const SizedBox(width: 6),
+                _standChip('لعب ${s.played}'),
+              ],
+            ] else
+              const Text('—',
+                  style: TextStyle(color: Ms10Colors.textMuted)),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        const LeagueHeader(title: 'ترتيب الدوري'),
+        Card(
+          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(children: [
+              row(widget.match.homeAr, h),
+              row(widget.match.awayAr, a),
+            ]),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _standChip(String text) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: Ms10Colors.card,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Ms10Colors.purple.withValues(alpha: 0.4)),
+      ),
+      child: Text(text, style: const TextStyle(fontSize: 11)),
+    );
+  }
+
+  Widget _lineupSection(MatchDetail d) {
+    if (d.homeLineup.isEmpty && d.awayLineup.isEmpty) {
+      if (!widget.match.isPre) return const SizedBox.shrink();
+      return const Column(
+        children: [
+          LeagueHeader(title: 'التشكيلة'),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: Text(
+              'التشكيلة الرسمية بتتأكد قبل الماتش بحوالي ساعة',
+              style: TextStyle(color: Ms10Colors.textMuted, fontSize: 12),
+            ),
+          ),
+        ],
+      );
+    }
+    Widget teamColumn(String team, String formation, List<LineupPlayer> ps) {
+      final starters = ps.where((p) => p.starter).toList();
+      final bench = ps.where((p) => !p.starter).toList();
+      return Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              formation.isNotEmpty ? '$team ($formation)' : team,
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+            ),
+            const SizedBox(height: 6),
+            ...starters.map((p) => Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Text(
+                    '${p.number}. ${p.name}',
+                    style: const TextStyle(fontSize: 12),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                )),
+            if (bench.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              const Text('البدلاء',
+                  style:
+                      TextStyle(color: Ms10Colors.textMuted, fontSize: 11)),
+              ...bench.map((p) => Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 1),
+                    child: Text(
+                      '${p.number}. ${p.name}',
+                      style: const TextStyle(
+                          color: Ms10Colors.textMuted, fontSize: 11),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  )),
+            ],
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        const LeagueHeader(title: 'التشكيلة'),
+        Card(
+          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                teamColumn(
+                    widget.match.homeAr, d.homeFormation, d.homeLineup),
+                const SizedBox(width: 12),
+                teamColumn(
+                    widget.match.awayAr, d.awayFormation, d.awayLineup),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -342,6 +489,39 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
             child: Text(d.h2hSummary,
                 style:
                     const TextStyle(color: Ms10Colors.textMuted, fontSize: 12)),
+          ),
+        if (_h2hScorers != null && _h2hScorers!.isNotEmpty)
+          Card(
+            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('هداف المواجهات',
+                      style:
+                          TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                  const SizedBox(height: 6),
+                  ..._h2hScorers!.map((s) => Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text('${s.name} (${s.team})',
+                                  style: const TextStyle(fontSize: 12),
+                                  overflow: TextOverflow.ellipsis),
+                            ),
+                            Text('⚽ ${s.goals}',
+                                style: const TextStyle(
+                                    color: Ms10Colors.cyan,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 12)),
+                          ],
+                        ),
+                      )),
+                ],
+              ),
+            ),
           ),
         ...d.h2hGames.take(6).map((g) => Container(
               margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
