@@ -2,9 +2,6 @@ import 'models.dart';
 
 String _logo(String id) =>
     'https://a.espncdn.com/i/leaguelogos/soccer/500-dark/$id.png';
-String _blogo(String id) =>
-    'https://a.espncdn.com/i/leaguelogos/basketball/500-dark/$id.png';
-
 // Every slug below was verified live against ESPN's scoreboard endpoint
 // (200 + valid leagues/events payload) before being listed.
 final leagues = <LeagueDef>[
@@ -47,15 +44,27 @@ final leagues = <LeagueDef>[
   // ───────────────────────── سلة ─────────────────────────
   // Verified live: nba + mens-college-basketball scoreboards return real
   // events; euroleague excluded (ESPN feed stale/empty).
+  // Basketball/tennis tile logos: URLs verified live from each sport's
+  // scoreboard payload (ESPN serves them under teamlogos/leagues + icons).
   LeagueDef('nba', 'الدوري الأمريكي NBA',
-      logoUrl: _blogo('500'), group: 'أمريكا', sport: 'basketball'),
+      logoUrl: 'https://a.espncdn.com/i/teamlogos/leagues/500/nba.png',
+      group: 'أمريكا', sport: 'basketball'),
   LeagueDef('mens-college-basketball', 'دوري الجامعات NCAA',
+      logoUrl:
+          'https://a.espncdn.com/redesign/assets/img/icons/NCAASports_MensBasketball.png',
       group: 'أمريكا', sport: 'basketball'),
   LeagueDef('wnba', 'الدوري الأمريكي للسيدات WNBA',
-      logoUrl: _blogo('59'), group: 'أمريكا', sport: 'basketball'),
+      logoUrl: 'https://a.espncdn.com/i/teamlogos/leagues/500/wnba.png',
+      group: 'أمريكا', sport: 'basketball'),
   // ───────────────────────── تنس ─────────────────────────
-  const LeagueDef('atp', 'جولة المحترفين ATP', group: 'الرجال', sport: 'tennis'),
-  const LeagueDef('wta', 'جولة المحترفات WTA', group: 'السيدات', sport: 'tennis'),
+  const LeagueDef('atp', 'جولة المحترفين ATP',
+      logoUrl:
+          'https://a.espncdn.com/combiner/i?img=/redesign/assets/img/icons/ESPN-icon-tennis.png',
+      group: 'الرجال', sport: 'tennis'),
+  const LeagueDef('wta', 'جولة المحترفات WTA',
+      logoUrl:
+          'https://a.espncdn.com/combiner/i?img=/redesign/assets/img/icons/ESPN-icon-tennis.png',
+      group: 'السيدات', sport: 'tennis'),
 ];
 
 /// Ordered (group, leagues) sections for pickers, one sport at a time.

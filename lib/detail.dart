@@ -27,6 +27,7 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
   KeyPlayer? _awayKey;
   bool _keysLoaded = false;
   List<StandingRow>? _table;
+  Map<String, String> _photos = {}; // player name -> TheSportsDB photo
   List<SeasonGame>? _homeSeason;
   List<SeasonGame>? _awaySeason;
   int _seasonTeam = 0; // 0 = home, 1 = away
@@ -76,8 +77,52 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
       }
       _loadScorers(d);
       _loadKeys();
+      _loadPhotos(d);
     } catch (_) {
       if (mounted) setState(() => _failed = _detail == null);
+    }
+  }
+
+  Future<void> _loadPhotos(MatchDetail d) async {
+    final m = widget.match;
+    if (m.sport != 'football') return;
+    final homeNames = d.homeLineup.map((p) => p.name).toList();
+    final awayNames = d.awayLineup.map((p) => p.name).toList();
+    final results = await Future.wait([
+      if (homeNames.isNotEmpty)
+        EspnPlayerPhotos.playerPhotos(m.leagueSlug, m.home, homeNames)
+            .catchError((_) => <String, String>{})
+      else
+        Future.value(<String, String>{}),
+      if (awayNames.isNotEmpty)
+        EspnPlayerPhotos.playerPhotos(m.leagueSlug, m.away, awayNames)
+            .catchError((_) => <String, String>{})
+      else
+        Future.value(<String, String>{}),
+    ]);
+    if (!mounted) return;
+    setState(() => _photos = {...results[0], ...results[1]});
+    // Enrich the H2H top scorers too once their photos are wanted.
+    final scorers = _h2hScorers;
+    if (scorers != null && scorers.isNotEmpty) {
+      _loadH2HPhotos(scorers);
+    }
+  }
+
+  Future<void> _loadH2HPhotos(List<H2HScorer> scorers) async {
+    final byTeam = <String, List<String>>{};
+    for (final s in scorers) {
+      byTeam.putIfAbsent(s.team, () => []).add(s.name);
+    }
+    final m = widget.match;
+    final add = <String, String>{};
+    for (final e in byTeam.entries) {
+      final r = await EspnPlayerPhotos.playerPhotos(m.leagueSlug, e.key, e.value)
+          .catchError((_) => <String, String>{});
+      add.addAll(r);
+    }
+    if (add.isNotEmpty && mounted) {
+      setState(() => _photos = {..._photos, ...add});
     }
   }
 
@@ -103,6 +148,7 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
       final s = await EspnDetailApi.h2hTopScorers(
           widget.match.leagueSlug, d.h2hGames);
       if (mounted) setState(() => _h2hScorers = s);
+      _loadH2HPhotos(s);
     } catch (_) {}
   }
 
@@ -693,7 +739,7 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
                     color: Colors.white, fontWeight: FontWeight.bold)),
           ),
         const SizedBox(height: 8),
-        LineupPitch(players: starters, formation: formation),
+        LineupPitch(players: starters, formation: formation, photos: _photos),
       ])),
       if (bench.isNotEmpty) ...[
         const SizedBox(height: 10),
@@ -704,7 +750,8 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Row(children: [
-                playerPhoto(p.photo, p.name, 15, ring: false),
+                playerPhoto(_photos[p.name] ?? p.photo, p.name, 15,
+                    ring: false),
                 const SizedBox(width: 8),
                 Expanded(
                     child: Text(p.name,
@@ -976,7 +1023,9 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
           for (var i = 0; i < top.length; i++)
             Expanded(
               child: Column(children: [
-                playerPhoto(top[i].photo, top[i].name, 28, ring: i == 0),
+                playerPhoto(_photos[top[i].name] ?? top[i].photo,
+                    top[i].name, 28,
+                    ring: i == 0),
                 const SizedBox(height: 6),
                 Text(top[i].name,
                     maxLines: 1,
@@ -1388,7 +1437,12 @@ class _SectionTitle extends StatelessWidget {
 class LineupPitch extends StatelessWidget {
   final List<LineupPlayer> players; // starters only
   final String formation; // e.g. "4-3-3"
-  const LineupPitch({super.key, required this.players, required this.formation});
+  final Map<String, String> photos; // name -> TheSportsDB photo URL
+  const LineupPitch(
+      {super.key,
+      required this.players,
+      required this.formation,
+      this.photos = const {}});
 
   @override
   Widget build(BuildContext context) {
@@ -1465,7 +1519,7 @@ class LineupPitch extends StatelessWidget {
           decoration: const BoxDecoration(shape: BoxShape.circle, boxShadow: [
             BoxShadow(color: Colors.black54, blurRadius: 4)
           ]),
-          child: playerPhoto(p.photo, p.name, 17),
+          child: playerPhoto(photos[p.name] ?? p.photo, p.name, 17),
         ),
         if (p.number.isNotEmpty)
           Positioned(
@@ -1833,6 +1887,7 @@ class EventsTimeline extends StatelessWidget {
 
 // Photo with gradient ring + monogram fallback (no broken images).
 Widget playerPhoto(String url, String name, double r, {bool ring = true}) {
+  url = proxiedImageUrl(url);
   final words = name.trim().split(RegExp(r'\s+'));
   final initials = words
       .where((w) => w.isNotEmpty)
@@ -1869,4 +1924,14 @@ Widget playerPhoto(String url, String name, double r, {bool ring = true}) {
     ),
     child: ClipOval(child: img),
   );
+}
+
+/// Routes image URLs through the server proxy when the host sends no CORS
+/// headers (TheSportsDB) - Flutter web fetches image bytes with CORS, so
+/// those fail without the proxy. ESPN CDN sends ACAO:*, loads directly.
+String proxiedImageUrl(String url) {
+  if (url.contains('thesportsdb.com')) {
+    return '$kServerBase/api/img?u=${Uri.encodeComponent(url)}';
+  }
+  return url;
 }

@@ -39,7 +39,7 @@ class TeamLogo extends StatelessWidget {
     final u = url;
     if (u == null || u.isEmpty) return fallback;
     return Image.network(
-      u,
+      proxiedImageUrl(u),
       width: size,
       height: size,
       errorBuilder: (_, __, ___) => fallback,

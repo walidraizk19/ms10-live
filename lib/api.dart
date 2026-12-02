@@ -1179,3 +1179,25 @@ extension EspnSeasonSchedule on EspnApi {
     return out;
   }
 }
+
+extension EspnPlayerPhotos on EspnApi {
+  /// Batch soccer player photos via the server (TheSportsDB cutouts,
+  /// cached 24h per player). ESPN soccer headshots mostly 404.
+  static Future<Map<String, String>> playerPhotos(
+      String slug, String team, List<String> names) async {
+    if (names.isEmpty) return {};
+    final q = Uri.encodeComponent(names.join('|'));
+    final res = await http
+        .get(Uri.parse(
+            '${EspnApi._base}/playerPhotos?slug=$slug&team=${Uri.encodeComponent(team)}&names=$q'))
+        .timeout(const Duration(seconds: 25));
+    if (res.statusCode != 200) return {};
+    final data = json.decode(res.body) as Map<String, dynamic>;
+    final photos = <String, String>{};
+    (data['photos'] as Map? ?? {}).forEach((k, v) {
+      final url = (v ?? '').toString();
+      if (url.isNotEmpty) photos[k.toString()] = url;
+    });
+    return photos;
+  }
+}
