@@ -62,7 +62,7 @@ class _HomeShellState extends State<HomeShell> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => TournamentPage(league: leagues[0])));
+            builder: (_) => TournamentPage(league: leagues[int.tryParse(Uri.base.queryParameters['league'] ?? '0') ?? 0])));
       });
     }
     if (Uri.base.queryParameters['demo'] == 'detail') {

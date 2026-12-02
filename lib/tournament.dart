@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -41,11 +43,16 @@ class _TournamentPageState extends State<TournamentPage> {
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                _seg('المباريات', 0),
-                _seg('الترتيب', 1),
-                _seg('الأخبار', 2),
-              ],
+              children: widget.league.viaEgyptApi
+                  ? [
+                      _seg('مباشر', 0),
+                      _seg('الأخبار', 1),
+                    ]
+                  : [
+                      _seg('المباريات', 0),
+                      _seg('الترتيب', 1),
+                      _seg('الأخبار', 2),
+                    ],
             ),
           ),
           Expanded(child: _body()),
@@ -72,6 +79,11 @@ class _TournamentPageState extends State<TournamentPage> {
   }
 
   Widget _body() {
+    if (widget.league.viaEgyptApi) {
+      return _section == 1
+          ? TournamentNews(league: widget.league)
+          : const EgyptLiveSection();
+    }
     switch (_section) {
       case 1:
         return TournamentStandings(league: widget.league);
@@ -112,16 +124,9 @@ class _TournamentMatchesState extends State<TournamentMatches>
     });
     try {
       final l = widget.league;
-      List<FootyMatch> out;
-      if (l.viaEgyptApi) {
-        final d =
-            '${_date.year}-${_date.month.toString().padLeft(2, '0')}-${_date.day.toString().padLeft(2, '0')}';
-        out = await ServerApi.egyptFixtures(date: d);
-      } else {
-        final d =
-            '${_date.year}${_date.month.toString().padLeft(2, '0')}${_date.day.toString().padLeft(2, '0')}';
-        out = await EspnApi.scoreboard(l.slug, date: d);
-      }
+      final d =
+          '${_date.year}${_date.month.toString().padLeft(2, '0')}${_date.day.toString().padLeft(2, '0')}';
+      final out = await EspnApi.scoreboard(l.slug, date: d);
       out.sort((a, b) => a.startUtc.compareTo(b.startUtc));
       if (mounted) setState(() => _matches = out);
     } catch (_) {
@@ -226,9 +231,7 @@ class _TournamentStandingsState extends State<TournamentStandings>
       _failed = false;
     });
     try {
-      final rows = widget.league.viaEgyptApi
-          ? await ServerApi.egyptStandings()
-          : await EspnApi.standings(widget.league.slug);
+      final rows = await EspnApi.standings(widget.league.slug);
       if (mounted) setState(() => _rows = rows);
     } catch (_) {
       if (mounted) setState(() => _failed = true);
@@ -431,6 +434,75 @@ class _TournamentNewsState extends State<TournamentNews>
           );
         },
       ),
+    );
+  }
+}
+
+
+/// Live Egyptian Premier League matches, refreshed every minute.
+class EgyptLiveSection extends StatefulWidget {
+  const EgyptLiveSection({super.key});
+  @override
+  State<EgyptLiveSection> createState() => _EgyptLiveSectionState();
+}
+
+class _EgyptLiveSectionState extends State<EgyptLiveSection>
+    with AutomaticKeepAliveClientMixin {
+  List<FootyMatch>? _matches;
+  bool _failed = false;
+  Timer? _timer;
+
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+    _timer = Timer.periodic(const Duration(seconds: 60), (_) => _load());
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final out = await ServerApi.egyptLive();
+      if (mounted) {
+        setState(() {
+          _matches = out;
+          _failed = false;
+        });
+      }
+    } catch (_) {
+      if (mounted && _matches == null) setState(() => _failed = true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    if (_failed) return ErrorView(message: 'load', onRetry: _load);
+    final ms = _matches;
+    if (ms == null) return const LoadingView();
+    if (ms.isEmpty) {
+      return RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(children: const [
+          SizedBox(height: 140),
+          EmptyView(text: 'مفيش ماتشات مباشرة دلوقتي'),
+        ]),
+      );
+    }
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(children: [
+        ...ms.map((m) => MatchCard(m: m, onTap: () {})),
+        const SizedBox(height: 20),
+      ]),
     );
   }
 }

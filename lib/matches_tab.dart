@@ -65,8 +65,6 @@ class _MatchesTabState extends State<MatchesTab>
 
   String get _espnDate =>
       '${_date.year}${_date.month.toString().padLeft(2, '0')}${_date.day.toString().padLeft(2, '0')}';
-  String get _apiDate =>
-      '${_date.year}-${_date.month.toString().padLeft(2, '0')}-${_date.day.toString().padLeft(2, '0')}';
 
   Future<void> _load() async {
     setState(() {
@@ -74,12 +72,7 @@ class _MatchesTabState extends State<MatchesTab>
       _failed = false;
     });
     try {
-      final results = await Future.wait([
-        EspnApi.allScoreboards(date: _espnDate),
-        ServerApi.egyptFixtures(date: _apiDate)
-            .catchError((_) => <FootyMatch>[]),
-      ]);
-      final all = <FootyMatch>[...results[0], ...results[1]];
+      final all = await EspnApi.allScoreboards(date: _espnDate);
       all.sort((a, b) => a.startUtc.compareTo(b.startUtc));
       if (mounted) setState(() => _matches = all);
     } catch (_) {

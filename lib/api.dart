@@ -175,17 +175,6 @@ class ServerApi {
     }).toList();
   }
 
-  static Future<List<FootyMatch>> egyptFixtures({String? date}) async {
-    var url = '$kServerBase/api/egypt/fixtures';
-    if (date != null) url += '?date=$date';
-    final res = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 20));
-    if (res.statusCode != 200) {
-      throw ApiException('egypt fixtures: HTTP ${res.statusCode}');
-    }
-    final data = json.decode(res.body) as Map<String, dynamic>;
-    return _parseEgyptMatches((data['matches'] as List?) ?? const []);
-  }
-
   static Future<List<FootyMatch>> egyptLive() async {
     final res = await http
         .get(Uri.parse('$kServerBase/api/egypt/live'))
@@ -223,38 +212,6 @@ class ServerApi {
           fromEgyptApi: true,
         ));
       } catch (_) {}
-    }
-    return out;
-  }
-
-  static Future<List<StandingRow>> egyptStandings() async {
-    final res = await http
-        .get(Uri.parse('$kServerBase/api/egypt/standings'))
-        .timeout(const Duration(seconds: 20));
-    if (res.statusCode != 200) {
-      throw ApiException('egypt standings: HTTP ${res.statusCode}');
-    }
-    final data = json.decode(res.body) as Map<String, dynamic>;
-    final items = (data['rows'] as List?) ?? const [];
-    final out = <StandingRow>[];
-    for (var i = 0; i < items.length; i++) {
-      final m = items[i] as Map<String, dynamic>;
-      final name = m['team'] as String? ?? '';
-      int iv(String k) => (m[k] as num?)?.toInt() ?? 0;
-      out.add(StandingRow(
-        pos: iv('pos') != 0 ? iv('pos') : i + 1,
-        team: name,
-        teamAr: teamNameAr(name),
-        logo: m['logo'] as String?,
-        played: iv('played'),
-        won: iv('won'),
-        drawn: iv('drawn'),
-        lost: iv('lost'),
-        gf: iv('gf'),
-        ga: iv('ga'),
-        diff: (m['diff'] ?? '').toString(),
-        points: iv('points'),
-      ));
     }
     return out;
   }
