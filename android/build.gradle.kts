@@ -22,3 +22,12 @@ subprojects {
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }
+
+// 2GB build box: fork javac for ALL modules (app + library plugins like
+// firebase_core) with its own heap so the small Gradle daemon does not OOM.
+subprojects {
+    tasks.withType<JavaCompile>().configureEach {
+        options.isFork = true
+        options.forkOptions.jvmArgs = listOf("-Xmx384m", "-XX:MaxMetaspaceSize=96m")
+    }
+}
