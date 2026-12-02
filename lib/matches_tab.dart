@@ -1,0 +1,128 @@
+import 'package:flutter/material.dart';
+import 'api.dart';
+import 'models.dart';
+import 'widgets.dart';
+import 'theme.dart';
+
+/// Tab 2: fixtures by date (yesterday / today / tomorrow and arrows),
+/// grouped by league, including the Egyptian league via our server.
+class MatchesTab extends StatefulWidget {
+  const MatchesTab({super.key});
+  @override
+  State<MatchesTab> createState() => _MatchesTabState();
+}
+
+class _MatchesTabState extends State<MatchesTab>
+    with AutomaticKeepAliveClientMixin {
+  DateTime _date = DateTime.now();
+  List<FootyMatch>? _matches;
+  bool _failed = false;
+
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  String get _espnDate =>
+      '${_date.year}${_date.month.toString().padLeft(2, '0')}${_date.day.toString().padLeft(2, '0')}';
+  String get _apiDate =>
+      '${_date.year}-${_date.month.toString().padLeft(2, '0')}-${_date.day.toString().padLeft(2, '0')}';
+
+  Future<void> _load() async {
+    setState(() {
+      _matches = null;
+      _failed = false;
+    });
+    try {
+      final results = await Future.wait([
+        EspnApi.allScoreboards(date: _espnDate),
+        ServerApi.egyptFixtures(date: _apiDate)
+            .catchError((_) => <FootyMatch>[]),
+      ]);
+      final all = <FootyMatch>[...results[0], ...results[1]];
+      all.sort((a, b) => a.startUtc.compareTo(b.startUtc));
+      if (mounted) setState(() => _matches = all);
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  void _shift(int days) {
+    setState(() => _date = _date.add(Duration(days: days)));
+    _load();
+  }
+
+  String get _label {
+    final now = DateTime.now();
+    final d = DateTime(_date.year, _date.month, _date.day);
+    final today = DateTime(now.year, now.month, now.day);
+    if (d == today) return 'النهاردة';
+    if (d == today.subtract(const Duration(days: 1))) return 'إمبارح';
+    if (d == today.add(const Duration(days: 1))) return 'بكرة';
+    return '${_date.day}/${_date.month}/${_date.year}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    final ms = _matches;
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              IconButton(
+                icon: const Icon(Icons.chevron_right, color: Ms10Colors.cyan),
+                onPressed: () => _shift(-1),
+              ),
+              Text(_label,
+                  style: const TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.bold)),
+              IconButton(
+                icon: const Icon(Icons.chevron_left, color: Ms10Colors.cyan),
+                onPressed: () => _shift(1),
+              ),
+            ],
+          ),
+        ),
+        Expanded(child: _body(ms)),
+      ],
+    );
+  }
+
+  Widget _body(List<FootyMatch>? ms) {
+    if (_failed) return ErrorView(message: 'load', onRetry: _load);
+    if (ms == null) return const LoadingView();
+    if (ms.isEmpty) {
+      return RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(children: const [
+          SizedBox(height: 160),
+          EmptyView(text: 'مفيش مباريات في اليوم ده'),
+        ]),
+      );
+    }
+    final byLeague = <String, List<FootyMatch>>{};
+    final names = <String, String>{};
+    for (final m in ms) {
+      byLeague.putIfAbsent(m.leagueSlug, () => []).add(m);
+      names[m.leagueSlug] = m.leagueAr;
+    }
+    final children = <Widget>[];
+    for (final slug in byLeague.keys) {
+      children.add(LeagueHeader(title: names[slug] ?? slug));
+      children.addAll(byLeague[slug]!.map((m) => MatchCard(m: m)));
+    }
+    children.add(const SizedBox(height: 20));
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(children: children),
+    );
+  }
+}

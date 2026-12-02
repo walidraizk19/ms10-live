@@ -1,0 +1,136 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'theme.dart';
+import 'api.dart';
+import 'live_tab.dart';
+import 'matches_tab.dart';
+import 'news_tab.dart';
+import 'standings_tab.dart';
+
+void main() {
+  runApp(const Ms10LiveApp());
+}
+
+class Ms10LiveApp extends StatelessWidget {
+  const Ms10LiveApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'MS10 Live',
+      debugShowCheckedModeBanner: false,
+      theme: buildMs10Theme(),
+      locale: const Locale('ar'),
+      supportedLocales: const [Locale('ar'), Locale('en')],
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      home: const HomeShell(),
+    );
+  }
+}
+
+class HomeShell extends StatefulWidget {
+  const HomeShell({super.key});
+  @override
+  State<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends State<HomeShell> {
+  int _index = 0;
+  bool _updateChecked = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final t = int.tryParse(Uri.base.queryParameters['tab'] ?? '');
+    if (t != null && t >= 0 && t <= 3) _index = t;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkUpdate());
+  }
+
+  Future<void> _checkUpdate() async {
+    if (_updateChecked) return;
+    _updateChecked = true;
+    final man = await ServerApi.manifest();
+    if (man == null || !mounted) return;
+    int remoteCode = 0;
+    try {
+      remoteCode = (man['version_code'] as num).toInt();
+    } catch (_) {
+      return;
+    }
+    int localCode = 0;
+    try {
+      final info = await PackageInfo.fromPlatform();
+      localCode = int.tryParse(info.buildNumber) ?? 0;
+    } catch (_) {
+      // web or platforms without package info: fallback baked in pubspec
+      localCode = 1;
+    }
+    if (remoteCode > localCode && mounted) {
+      final notes = man['notes'] as String? ?? '';
+      final url = man['apk_url'] as String? ?? '';
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: Ms10Colors.surface,
+          title: const Text('متوفر تحديث'),
+          content: Text(notes),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('لاحقاً'),
+            ),
+            FilledButton(
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                final uri = Uri.tryParse(url);
+                if (uri != null) {
+                  launchUrl(uri, mode: LaunchMode.externalApplication);
+                }
+              },
+              child: const Text('حمّل التحديث'),
+            ),
+          ],
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const tabs = [LiveTab(), MatchesTab(), NewsTab(), StandingsTab()];
+    return Scaffold(
+      appBar: AppBar(
+        title: ShaderMask(
+          shaderCallback: (bounds) => Ms10Colors.gradient.createShader(bounds),
+          child: const Text(
+            'MS10 Live',
+            style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 22),
+          ),
+        ),
+      ),
+      body: IndexedStack(index: _index, children: tabs),
+      bottomNavigationBar: BottomNavigationBar(
+        currentIndex: _index,
+        onTap: (i) => setState(() => _index = i),
+        items: const [
+          BottomNavigationBarItem(
+              icon: Icon(Icons.sports_soccer), label: 'مباشر'),
+          BottomNavigationBarItem(
+              icon: Icon(Icons.calendar_month), label: 'المباريات'),
+          BottomNavigationBarItem(icon: Icon(Icons.newspaper), label: 'الأخبار'),
+          BottomNavigationBarItem(
+              icon: Icon(Icons.emoji_events), label: 'البطولات'),
+        ],
+      ),
+    );
+  }
+}
