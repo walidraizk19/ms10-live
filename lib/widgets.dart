@@ -73,7 +73,8 @@ class _LiveDotState extends State<LiveDot> with SingleTickerProviderStateMixin {
 
 class MatchCard extends StatelessWidget {
   final FootyMatch m;
-  const MatchCard({super.key, required this.m});
+  final VoidCallback? onTap;
+  const MatchCard({super.key, required this.m, this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -130,7 +131,10 @@ class MatchCard extends StatelessWidget {
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-      child: Padding(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         child: Row(
           children: [
@@ -161,7 +165,8 @@ class MatchCard extends StatelessWidget {
                 ],
               ),
             ),
-          ],
+            ],
+          ),
         ),
       ),
     );

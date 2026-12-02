@@ -1,15 +1,18 @@
 import 'models.dart';
 
-const leagues = <LeagueDef>[
-  LeagueDef('eng.1', 'الدوري الإنجليزي'),
-  LeagueDef('esp.1', 'الدوري الإسباني'),
-  LeagueDef('ita.1', 'الدوري الإيطالي'),
-  LeagueDef('ger.1', 'الدوري الألماني'),
-  LeagueDef('fra.1', 'الدوري الفرنسي'),
-  LeagueDef('uefa.champions', 'دوري أبطال أوروبا'),
-  LeagueDef('uefa.europa', 'الدوري الأوروبي'),
-  LeagueDef('caf.champions', 'دوري أبطال إفريقيا'),
-  LeagueDef('egy.1', 'الدوري المصري', viaEgyptApi: true),
+String _logo(String id) =>
+    'https://a.espncdn.com/i/leaguelogos/soccer/500-dark/$id.png';
+
+final leagues = <LeagueDef>[
+  LeagueDef('eng.1', 'الدوري الإنجليزي', logoUrl: _logo('23')),
+  LeagueDef('esp.1', 'الدوري الإسباني', logoUrl: _logo('15')),
+  LeagueDef('ita.1', 'الدوري الإيطالي', logoUrl: _logo('12')),
+  LeagueDef('ger.1', 'الدوري الألماني', logoUrl: _logo('10')),
+  LeagueDef('fra.1', 'الدوري الفرنسي', logoUrl: _logo('9')),
+  LeagueDef('uefa.champions', 'دوري أبطال أوروبا', logoUrl: _logo('2')),
+  LeagueDef('uefa.europa', 'الدوري الأوروبي', logoUrl: _logo('2310')),
+  LeagueDef('caf.champions', 'دوري أبطال إفريقيا', logoUrl: _logo('2391')),
+  const LeagueDef('egy.1', 'الدوري المصري', viaEgyptApi: true),
 ];
 
 String leagueNameAr(String slug, {String? fallback}) {

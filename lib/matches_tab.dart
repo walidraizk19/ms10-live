@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'api.dart';
 import 'models.dart';
+import 'prefs.dart';
 import 'widgets.dart';
 import 'theme.dart';
+import 'detail.dart';
 
 /// Tab 2: fixtures by date (yesterday / today / tomorrow and arrows),
 /// grouped by league, including the Egyptian league via our server.
@@ -17,6 +19,9 @@ class _MatchesTabState extends State<MatchesTab>
   DateTime _date = DateTime.now();
   List<FootyMatch>? _matches;
   bool _failed = false;
+  List<String> _favLeagues = const [];
+  TeamPick? _favTeam;
+  bool _favOnly = false;
 
   @override
   bool get wantKeepAlive => true;
@@ -24,7 +29,38 @@ class _MatchesTabState extends State<MatchesTab>
   @override
   void initState() {
     super.initState();
-    _load();
+    _init();
+  }
+
+  Future<void> _init() async {
+    final ls = await Prefs.favoriteLeagues();
+    final t = await Prefs.favoriteTeam();
+    if (mounted) {
+      setState(() {
+        _favLeagues = ls;
+        _favTeam = t;
+        _favOnly = ls.isNotEmpty || t != null;
+      });
+    }
+    await _load();
+  }
+
+  bool _isFavTeamMatch(FootyMatch m) {
+    final t = _favTeam;
+    if (t == null) return false;
+    return m.home == t.name ||
+        m.away == t.name ||
+        m.homeAr == t.nameAr ||
+        m.awayAr == t.nameAr;
+  }
+
+  bool _isFavorite(FootyMatch m) =>
+      _favLeagues.contains(m.leagueSlug) || _isFavTeamMatch(m);
+
+  void _openDetail(FootyMatch m) {
+    if (m.fromEgyptApi) return;
+    Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => MatchDetailPage(match: m)));
   }
 
   String get _espnDate =>
@@ -88,6 +124,17 @@ class _MatchesTabState extends State<MatchesTab>
                 icon: const Icon(Icons.chevron_left, color: Ms10Colors.cyan),
                 onPressed: () => _shift(1),
               ),
+              if (_favTeam != null || _favLeagues.isNotEmpty)
+                FilterChip(
+                  label: const Text('المفضلة'),
+                  selected: _favOnly,
+                  onSelected: (v) => setState(() => _favOnly = v),
+                  selectedColor: Ms10Colors.purple,
+                  backgroundColor: Ms10Colors.card,
+                  labelStyle: TextStyle(
+                      color: _favOnly ? Colors.white : Ms10Colors.textMuted),
+                  side: BorderSide.none,
+                ),
             ],
           ),
         ),
@@ -99,7 +146,11 @@ class _MatchesTabState extends State<MatchesTab>
   Widget _body(List<FootyMatch>? ms) {
     if (_failed) return ErrorView(message: 'load', onRetry: _load);
     if (ms == null) return const LoadingView();
-    if (ms.isEmpty) {
+    var shown = ms;
+    if (_favOnly) {
+      shown = ms.where(_isFavorite).toList();
+    }
+    if (shown.isEmpty) {
       return RefreshIndicator(
         onRefresh: _load,
         child: ListView(children: const [
@@ -110,14 +161,15 @@ class _MatchesTabState extends State<MatchesTab>
     }
     final byLeague = <String, List<FootyMatch>>{};
     final names = <String, String>{};
-    for (final m in ms) {
+    for (final m in shown) {
       byLeague.putIfAbsent(m.leagueSlug, () => []).add(m);
       names[m.leagueSlug] = m.leagueAr;
     }
     final children = <Widget>[];
     for (final slug in byLeague.keys) {
       children.add(LeagueHeader(title: names[slug] ?? slug));
-      children.addAll(byLeague[slug]!.map((m) => MatchCard(m: m)));
+      children.addAll(byLeague[slug]!
+          .map((m) => MatchCard(m: m, onTap: () => _openDetail(m))));
     }
     children.add(const SizedBox(height: 20));
     return RefreshIndicator(

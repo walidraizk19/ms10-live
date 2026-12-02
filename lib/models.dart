@@ -88,6 +88,90 @@ class LeagueDef {
   final String slug;
   final String nameAr;
   final bool viaEgyptApi;
+  final String? logoUrl;
 
-  const LeagueDef(this.slug, this.nameAr, {this.viaEgyptApi = false});
+  const LeagueDef(this.slug, this.nameAr,
+      {this.viaEgyptApi = false, this.logoUrl});
+}
+
+class MatchEvent {
+  final String type; // goal, yellow, red, sub, penalty, whistle, other
+  final String typeEn;
+  final String minute;
+  final String text;
+  final bool scoring;
+
+  const MatchEvent({
+    required this.type,
+    required this.typeEn,
+    required this.minute,
+    required this.text,
+    required this.scoring,
+  });
+}
+
+class TeamStatLine {
+  final String name;
+  final String labelAr;
+  final String homeVal;
+  final String awayVal;
+
+  const TeamStatLine({
+    required this.name,
+    required this.labelAr,
+    required this.homeVal,
+    required this.awayVal,
+  });
+}
+
+class H2HGame {
+  final DateTime? date;
+  final String homeTeam;
+  final String awayTeam;
+  final String homeScore;
+  final String awayScore;
+  final String leagueAr;
+
+  const H2HGame({
+    this.date,
+    required this.homeTeam,
+    required this.awayTeam,
+    required this.homeScore,
+    required this.awayScore,
+    this.leagueAr = '',
+  });
+}
+
+class MatchDetail {
+  final List<MatchEvent> events;
+  final List<TeamStatLine> stats;
+  final String h2hSummary;
+  final List<H2HGame> h2hGames;
+  final List<String> homeForm; // e.g. [W, D, L] newest last
+  final List<String> awayForm;
+
+  const MatchDetail({
+    required this.events,
+    required this.stats,
+    required this.h2hSummary,
+    required this.h2hGames,
+    required this.homeForm,
+    required this.awayForm,
+  });
+}
+
+class TeamPick {
+  final String id;
+  final String name;
+  final String nameAr;
+  final String? logo;
+  final String leagueSlug;
+
+  const TeamPick({
+    required this.id,
+    required this.name,
+    required this.nameAr,
+    this.logo,
+    required this.leagueSlug,
+  });
 }

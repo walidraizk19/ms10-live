@@ -1,0 +1,436 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'api.dart';
+import 'models.dart';
+import 'widgets.dart';
+import 'theme.dart';
+import 'detail.dart';
+
+/// Tournament page: matches by date, standings, and Arabic news for one league.
+class TournamentPage extends StatefulWidget {
+  final LeagueDef league;
+  const TournamentPage({super.key, required this.league});
+
+  @override
+  State<TournamentPage> createState() => _TournamentPageState();
+}
+
+class _TournamentPageState extends State<TournamentPage> {
+  int _section = 0; // 0 matches, 1 standings, 2 news
+
+  @override
+  Widget build(BuildContext context) {
+    final l = widget.league;
+    return Scaffold(
+      appBar: AppBar(
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TeamLogo(url: l.logoUrl, name: l.nameAr, size: 26),
+            const SizedBox(width: 8),
+            Flexible(
+                child:
+                    Text(l.nameAr, overflow: TextOverflow.ellipsis)),
+          ],
+        ),
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                _seg('المباريات', 0),
+                _seg('الترتيب', 1),
+                _seg('الأخبار', 2),
+              ],
+            ),
+          ),
+          Expanded(child: _body()),
+        ],
+      ),
+    );
+  }
+
+  Widget _seg(String t, int i) {
+    final sel = _section == i;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: ChoiceChip(
+        label: Text(t),
+        selected: sel,
+        onSelected: (_) => setState(() => _section = i),
+        selectedColor: Ms10Colors.purple,
+        backgroundColor: Ms10Colors.card,
+        labelStyle:
+            TextStyle(color: sel ? Colors.white : Ms10Colors.textMuted),
+        side: BorderSide.none,
+      ),
+    );
+  }
+
+  Widget _body() {
+    switch (_section) {
+      case 1:
+        return TournamentStandings(league: widget.league);
+      case 2:
+        return TournamentNews(league: widget.league);
+      default:
+        return TournamentMatches(league: widget.league);
+    }
+  }
+}
+
+class TournamentMatches extends StatefulWidget {
+  final LeagueDef league;
+  const TournamentMatches({super.key, required this.league});
+  @override
+  State<TournamentMatches> createState() => _TournamentMatchesState();
+}
+
+class _TournamentMatchesState extends State<TournamentMatches>
+    with AutomaticKeepAliveClientMixin {
+  DateTime _date = DateTime.now();
+  List<FootyMatch>? _matches;
+  bool _failed = false;
+
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _matches = null;
+      _failed = false;
+    });
+    try {
+      final l = widget.league;
+      List<FootyMatch> out;
+      if (l.viaEgyptApi) {
+        final d =
+            '${_date.year}-${_date.month.toString().padLeft(2, '0')}-${_date.day.toString().padLeft(2, '0')}';
+        out = await ServerApi.egyptFixtures(date: d);
+      } else {
+        final d =
+            '${_date.year}${_date.month.toString().padLeft(2, '0')}${_date.day.toString().padLeft(2, '0')}';
+        out = await EspnApi.scoreboard(l.slug, date: d);
+      }
+      out.sort((a, b) => a.startUtc.compareTo(b.startUtc));
+      if (mounted) setState(() => _matches = out);
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  String get _label {
+    final now = DateTime.now();
+    final d = DateTime(_date.year, _date.month, _date.day);
+    final today = DateTime(now.year, now.month, now.day);
+    if (d == today) return 'النهاردة';
+    if (d == today.subtract(const Duration(days: 1))) return 'إمبارح';
+    if (d == today.add(const Duration(days: 1))) return 'بكرة';
+    return '${_date.day}/${_date.month}/${_date.year}';
+  }
+
+  void _openDetail(FootyMatch m) {
+    if (m.fromEgyptApi) return;
+    Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => MatchDetailPage(match: m)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    final ms = _matches;
+    return Column(
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            IconButton(
+              icon: const Icon(Icons.chevron_right, color: Ms10Colors.cyan),
+              onPressed: () {
+                setState(() => _date = _date.add(const Duration(days: -1)));
+                _load();
+              },
+            ),
+            Text(_label,
+                style: const TextStyle(fontWeight: FontWeight.bold)),
+            IconButton(
+              icon: const Icon(Icons.chevron_left, color: Ms10Colors.cyan),
+              onPressed: () {
+                setState(() => _date = _date.add(const Duration(days: 1)));
+                _load();
+              },
+            ),
+          ],
+        ),
+        Expanded(child: _list(ms)),
+      ],
+    );
+  }
+
+  Widget _list(List<FootyMatch>? ms) {
+    if (_failed) return ErrorView(message: 'load', onRetry: _load);
+    if (ms == null) return const LoadingView();
+    if (ms.isEmpty) {
+      return RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(children: const [
+          SizedBox(height: 140),
+          EmptyView(text: 'مفيش مباريات في اليوم ده'),
+        ]),
+      );
+    }
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(children: [
+        ...ms.map((m) => MatchCard(m: m, onTap: () => _openDetail(m))),
+        const SizedBox(height: 20),
+      ]),
+    );
+  }
+}
+
+class TournamentStandings extends StatefulWidget {
+  final LeagueDef league;
+  const TournamentStandings({super.key, required this.league});
+  @override
+  State<TournamentStandings> createState() => _TournamentStandingsState();
+}
+
+class _TournamentStandingsState extends State<TournamentStandings>
+    with AutomaticKeepAliveClientMixin {
+  List<StandingRow>? _rows;
+  bool _failed = false;
+
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _rows = null;
+      _failed = false;
+    });
+    try {
+      final rows = widget.league.viaEgyptApi
+          ? await ServerApi.egyptStandings()
+          : await EspnApi.standings(widget.league.slug);
+      if (mounted) setState(() => _rows = rows);
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    if (_failed) return ErrorView(message: 'load', onRetry: _load);
+    final rows = _rows;
+    if (rows == null) return const LoadingView();
+    if (rows.isEmpty) {
+      return RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(children: const [
+          SizedBox(height: 140),
+          EmptyView(text: 'الترتيب مش متاح دلوقتي'),
+        ]),
+      );
+    }
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView.builder(
+        itemCount: rows.length + 1,
+        itemBuilder: (_, i) {
+          if (i == 0) return _header();
+          final r = rows[i - 1];
+          final top = r.pos <= 4;
+          return Container(
+            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+            decoration: BoxDecoration(
+              color: Ms10Colors.card,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                  color: top
+                      ? Ms10Colors.cyan.withValues(alpha: 0.35)
+                      : const Color(0x14FFFFFF)),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 24,
+                    child: Text('${r.pos}',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: top ? Ms10Colors.cyan : Ms10Colors.textMuted,
+                        )),
+                  ),
+                  TeamLogo(url: r.logo, name: r.teamAr, size: 24),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(r.teamAr,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 13)),
+                  ),
+                  _stat('${r.played}'),
+                  _stat('${r.won}'),
+                  _stat('${r.drawn}'),
+                  _stat('${r.lost}'),
+                  _stat(r.diff),
+                  SizedBox(
+                    width: 34,
+                    child: Text('${r.points}',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: Ms10Colors.gold)),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _stat(String v) => SizedBox(
+        width: 26,
+        child: Text(v,
+            textAlign: TextAlign.center,
+            style:
+                const TextStyle(fontSize: 12, color: Ms10Colors.textMuted)),
+      );
+
+  Widget _header() {
+    const style = TextStyle(fontSize: 11, color: Ms10Colors.textMuted);
+    Widget h(String t, [double w = 26]) => SizedBox(
+        width: w, child: Text(t, textAlign: TextAlign.center, style: style));
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(22, 8, 22, 2),
+      child: Row(
+        children: [
+          h('#', 24),
+          const SizedBox(width: 32),
+          const Expanded(child: Text('الفريق', style: style)),
+          h('لعب'),
+          h('فاز'),
+          h('تعادل', 34),
+          h('خسر'),
+          h('فرق'),
+          h('نقاط', 34),
+        ],
+      ),
+    );
+  }
+}
+
+class TournamentNews extends StatefulWidget {
+  final LeagueDef league;
+  const TournamentNews({super.key, required this.league});
+  @override
+  State<TournamentNews> createState() => _TournamentNewsState();
+}
+
+class _TournamentNewsState extends State<TournamentNews>
+    with AutomaticKeepAliveClientMixin {
+  List<NewsItem>? _items;
+  bool _failed = false;
+
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _items = null;
+      _failed = false;
+    });
+    try {
+      final items = widget.league.viaEgyptApi
+          ? await ServerApi.news('egypt')
+          : await ServerApi.news('all', q: widget.league.nameAr);
+      if (mounted) setState(() => _items = items);
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  String _ago(DateTime? p) {
+    if (p == null) return '';
+    final diff = DateTime.now().difference(p.toLocal());
+    if (diff.inMinutes < 60) return 'من ${diff.inMinutes} دقيقة';
+    if (diff.inHours < 24) return 'من ${diff.inHours} ساعة';
+    return DateFormat('d/M').format(p.toLocal());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    if (_failed) return ErrorView(message: 'load', onRetry: _load);
+    final items = _items;
+    if (items == null) return const LoadingView();
+    if (items.isEmpty) {
+      return RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(children: const [
+          SizedBox(height: 140),
+          EmptyView(text: 'مفيش أخبار دلوقتي'),
+        ]),
+      );
+    }
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView.builder(
+        itemCount: items.length,
+        itemBuilder: (_, i) {
+          final n = items[i];
+          return Card(
+            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+            child: ListTile(
+              title: Text(n.title,
+                  style: const TextStyle(fontSize: 14, height: 1.4)),
+              subtitle: Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  [n.source, _ago(n.published)]
+                      .where((s) => s.isNotEmpty)
+                      .join(' • '),
+                  style: const TextStyle(
+                      color: Ms10Colors.textMuted, fontSize: 12),
+                ),
+              ),
+              onTap: () {
+                final uri = Uri.tryParse(n.link);
+                if (uri != null) {
+                  launchUrl(uri, mode: LaunchMode.externalApplication);
+                }
+              },
+            ),
+          );
+        },
+      ),
+    );
+  }
+}

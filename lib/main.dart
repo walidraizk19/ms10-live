@@ -4,6 +4,12 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'theme.dart';
 import 'api.dart';
+import 'prefs.dart';
+import 'onboarding.dart';
+import 'detail.dart';
+import 'models.dart';
+import 'tournament.dart';
+import 'leagues.dart';
 import 'live_tab.dart';
 import 'matches_tab.dart';
 import 'news_tab.dart';
@@ -43,12 +49,44 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
   bool _updateChecked = false;
+  bool? _onboarded;
+  bool _editingPrefs = false;
+  int _prefsVersion = 0;
 
   @override
   void initState() {
     super.initState();
     final t = int.tryParse(Uri.base.queryParameters['tab'] ?? '');
     if (t != null && t >= 0 && t <= 3) _index = t;
+    if (Uri.base.queryParameters['demo'] == 'tournament') {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => TournamentPage(league: leagues[0])));
+      });
+    }
+    if (Uri.base.queryParameters['demo'] == 'detail') {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => MatchDetailPage(
+                match: FootyMatch(
+              id: '401879222',
+              leagueSlug: 'eng.1',
+              leagueAr: 'الدوري الإنجليزي',
+              home: 'Chelsea',
+              away: 'Crystal Palace',
+              homeAr: 'تشيلسي',
+              awayAr: 'كريستال بالاس',
+              homeScore: '1',
+              awayScore: '0',
+              state: 'in',
+              minute: "67'",
+              detail: '',
+              startUtc: DateTime.now().subtract(const Duration(minutes: 67)),
+            ))));
+      });
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkUpdate());
   }
 
@@ -102,8 +140,39 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _checkOnboarding();
+  }
+
+  Future<void> _checkOnboarding() async {
+    if (Uri.base.queryParameters['demo'] == 'home') {
+      _onboarded = true;
+    }
+    _onboarded ??= await Prefs.isOnboarded();
+    if (mounted) setState(() {});
+  }
+
+  @override
   Widget build(BuildContext context) {
-    const tabs = [LiveTab(), MatchesTab(), NewsTab(), StandingsTab()];
+    final onboarded = _onboarded;
+    if (onboarded == null) {
+      return const Scaffold(
+          body: Center(
+              child: CircularProgressIndicator(color: Ms10Colors.cyan)));
+    }
+    if (!onboarded || _editingPrefs) {
+      return OnboardingScreen(onDone: () {
+        // tabs are created fresh below and read prefs in their initState
+        setState(() {
+          _onboarded = true;
+          _editingPrefs = false;
+          _index = 0;
+          _prefsVersion++;
+        });
+      });
+    }
+    const tabs = [LiveTab(), MatchesTab(), NewsTab(), TournamentsTab()];
     return Scaffold(
       appBar: AppBar(
         title: ShaderMask(
@@ -116,8 +185,15 @@ class _HomeShellState extends State<HomeShell> {
                 fontSize: 22),
           ),
         ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.settings, color: Ms10Colors.textMuted),
+            onPressed: () => setState(() => _editingPrefs = true),
+          ),
+        ],
       ),
-      body: IndexedStack(index: _index, children: tabs),
+      body: IndexedStack(
+          key: ValueKey(_prefsVersion), index: _index, children: tabs),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _index,
         onTap: (i) => setState(() => _index = i),

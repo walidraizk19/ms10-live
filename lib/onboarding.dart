@@ -1,0 +1,221 @@
+import 'package:flutter/material.dart';
+import 'api.dart';
+import 'leagues.dart';
+import 'models.dart';
+import 'prefs.dart';
+import 'theme.dart';
+import 'widgets.dart';
+
+/// First-run setup: pick favorite tournaments, then a favorite team.
+class OnboardingScreen extends StatefulWidget {
+  final VoidCallback onDone;
+  const OnboardingScreen({super.key, required this.onDone});
+
+  @override
+  State<OnboardingScreen> createState() => _OnboardingScreenState();
+}
+
+class _OnboardingScreenState extends State<OnboardingScreen> {
+  int _step = 0;
+  final Set<String> _leagues = {};
+  List<TeamPick>? _teams;
+  TeamPick? _team;
+  bool _loadingTeams = false;
+
+  Future<void> _loadTeams() async {
+    setState(() => _loadingTeams = true);
+    final out = <TeamPick>[];
+    for (final slug in _leagues) {
+      final def = leagues.firstWhere((l) => l.slug == slug);
+      if (def.viaEgyptApi) continue; // Egyptian teams join with the Egypt API key
+      try {
+        out.addAll(await EspnDetailApi.teams(slug));
+      } catch (_) {}
+    }
+    if (mounted) {
+      setState(() {
+        _teams = out;
+        _loadingTeams = false;
+      });
+    }
+  }
+
+  Future<void> _finish() async {
+    await Prefs.save(leagueSlugs: _leagues.toList(), team: _team);
+    widget.onDone();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: _step == 0 ? _leagueStep() : _teamStep(),
+        ),
+      ),
+    );
+  }
+
+  Widget _header(String title, String sub) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ShaderMask(
+          shaderCallback: (b) => Ms10Colors.gradient.createShader(b),
+          child: const Text('MS10 Live',
+              style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 26,
+                  fontWeight: FontWeight.bold)),
+        ),
+        const SizedBox(height: 16),
+        Text(title,
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 6),
+        Text(sub, style: const TextStyle(color: Ms10Colors.textMuted)),
+        const SizedBox(height: 16),
+      ],
+    );
+  }
+
+  Widget _leagueStep() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _header('اختار بطولاتك المفضلة', 'هنظهرهملك الأول في كل مرة تفتح'),
+        Expanded(
+          child: GridView.count(
+            crossAxisCount: 2,
+            childAspectRatio: 2.4,
+            crossAxisSpacing: 10,
+            mainAxisSpacing: 10,
+            children: leagues.map((l) {
+              final sel = _leagues.contains(l.slug);
+              return InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => setState(() {
+                  if (sel) {
+                    _leagues.remove(l.slug);
+                  } else {
+                    _leagues.add(l.slug);
+                  }
+                }),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  decoration: BoxDecoration(
+                    gradient: sel ? Ms10Colors.gradient : null,
+                    color: sel ? null : Ms10Colors.card,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                        color: sel
+                            ? Colors.transparent
+                            : const Color(0x1AFFFFFF)),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    l.nameAr,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: sel ? Colors.white : Ms10Colors.textPrimary,
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Ms10Colors.purple,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+            ),
+            onPressed: _leagues.isEmpty
+                ? null
+                : () async {
+                    setState(() => _step = 1);
+                    await _loadTeams();
+                  },
+            child: const Text('التالي'),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _teamStep() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _header('اختار فريقك المفضل', 'هنثبته فوق في تبويبة المباشر'),
+        Expanded(
+          child: _loadingTeams
+              ? const LoadingView()
+              : (_teams == null || _teams!.isEmpty)
+                  ? const EmptyView(text: 'مش قادرين نجيب الفرق دلوقتي')
+                  : GridView.count(
+                      crossAxisCount: 3,
+                      childAspectRatio: 0.85,
+                      crossAxisSpacing: 8,
+                      mainAxisSpacing: 8,
+                      children: _teams!.map((t) {
+                        final sel = _team?.id == t.id;
+                        return InkWell(
+                          borderRadius: BorderRadius.circular(12),
+                          onTap: () => setState(() => _team = t),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 150),
+                            decoration: BoxDecoration(
+                              color: Ms10Colors.card,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: sel
+                                    ? Ms10Colors.cyan
+                                    : const Color(0x1AFFFFFF),
+                                width: sel ? 2 : 1,
+                              ),
+                            ),
+                            padding: const EdgeInsets.all(8),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                TeamLogo(url: t.logo, name: t.nameAr, size: 40),
+                                const SizedBox(height: 6),
+                                Text(t.nameAr,
+                                    textAlign: TextAlign.center,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 11)),
+                              ],
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+        ),
+        Row(
+          children: [
+            TextButton(
+              onPressed: _finish,
+              child: const Text('تخطي',
+                  style: TextStyle(color: Ms10Colors.textMuted)),
+            ),
+            const Spacer(),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: Ms10Colors.purple,
+                padding: const EdgeInsets.symmetric(
+                    vertical: 12, horizontal: 32),
+              ),
+              onPressed: _team == null ? null : _finish,
+              child: const Text('ابدأ'),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
