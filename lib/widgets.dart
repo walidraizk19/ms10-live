@@ -2,6 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'theme.dart';
 import 'models.dart';
+import 'detail.dart';
+import 'basketball_detail.dart';
+
+/// Opens the right match detail page for the match's sport.
+void openMatchDetail(BuildContext context, FootyMatch m) {
+  final Widget page =
+      m.sport == 'basketball' ? BasketballDetailPage(match: m) : MatchDetailPage(match: m);
+  Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+}
+
+
 
 class TeamLogo extends StatelessWidget {
   final String? url;

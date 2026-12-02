@@ -8,6 +8,7 @@ import 'api.dart';
 import 'prefs.dart';
 import 'onboarding.dart';
 import 'detail.dart';
+import 'basketball_detail.dart';
 import 'models.dart';
 import 'tournament.dart';
 import 'leagues.dart';
@@ -15,6 +16,7 @@ import 'live_tab.dart';
 import 'matches_tab.dart';
 import 'news_tab.dart';
 import 'standings_tab.dart';
+import 'tennis.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -51,6 +53,7 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
+  String _sport = 'football';
   bool _updateChecked = false;
   bool? _onboarded;
   bool _editingPrefs = false;
@@ -73,15 +76,13 @@ class _HomeShellState extends State<HomeShell> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         final tabIdx = int.tryParse(qp['tab'] ?? '');
-        Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => MatchDetailPage(
-                initialTab: tabIdx,
-                match: FootyMatch(
+        final dm = FootyMatch(
               id: qp['event'] ?? '401879222',
               homeId: qp['hid'] ?? '',
               awayId: qp['aid'] ?? '',
+              sport: qp['sport'] ?? 'football',
               leagueSlug: qp['slug'] ?? 'eng.1',
-              leagueAr: 'الدوري الإنجليزي',
+              leagueAr: qp['leagueAr'] ?? 'الدوري الإنجليزي',
               home: qp['home'] ?? 'Chelsea',
               away: qp['away'] ?? 'Crystal Palace',
               homeAr: qp['homeAr'] ?? 'تشيلسي',
@@ -92,7 +93,38 @@ class _HomeShellState extends State<HomeShell> {
               minute: qp['minute'] ?? '',
               detail: '',
               startUtc: DateTime.now().add(const Duration(hours: 3)),
-            ))));
+            );
+        if (dm.sport == 'basketball') {
+          Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => BasketballDetailPage(
+                  match: dm, initialTab: tabIdx)));
+        } else {
+          Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) =>
+                  MatchDetailPage(initialTab: tabIdx, match: dm)));
+        }
+      });
+    }
+    if (Uri.base.queryParameters['demo'] == 'tennis') {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => TennisTourPage(
+                league: leagueBySlug(
+                    Uri.base.queryParameters['slug'] ?? 'atp')!)));
+        if (Uri.base.queryParameters['open'] == '1') {
+          // Auto-open the first match detail for visual verification.
+          EspnTennisApi
+              .scoreboard(
+                  Uri.base.queryParameters['slug'] ?? 'atp',
+                  date: Uri.base.queryParameters['tdate'])
+              .then((ms) {
+            if (ms.isNotEmpty && mounted) {
+              Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => TennisDetailPage(match: ms.first)));
+            }
+          });
+        }
       });
     }
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkUpdate());
@@ -180,7 +212,12 @@ class _HomeShellState extends State<HomeShell> {
         });
       });
     }
-    const tabs = [LiveTab(), MatchesTab(), NewsTab(), TournamentsTab()];
+    final tabs = [
+      LiveTab(sport: _sport),
+      MatchesTab(sport: _sport),
+      const NewsTab(),
+      TournamentsTab(sport: _sport),
+    ];
     return Scaffold(
       appBar: AppBar(
         title: ShaderMask(
@@ -199,9 +236,15 @@ class _HomeShellState extends State<HomeShell> {
             onPressed: () => setState(() => _editingPrefs = true),
           ),
         ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(52),
+          child: _sportBar(),
+        ),
       ),
       body: IndexedStack(
-          key: ValueKey(_prefsVersion), index: _index, children: tabs),
+          key: ValueKey('$_sport-$_prefsVersion'),
+          index: _index,
+          children: tabs),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _index,
         onTap: (i) => setState(() => _index = i),
@@ -213,6 +256,49 @@ class _HomeShellState extends State<HomeShell> {
           BottomNavigationBarItem(icon: Icon(Icons.newspaper), label: 'الأخبار'),
           BottomNavigationBarItem(
               icon: Icon(Icons.emoji_events), label: 'البطولات'),
+        ],
+      ),
+    );
+  }
+
+  /// The sport switcher: each sport is a full standalone section.
+  Widget _sportBar() {
+    return SizedBox(
+      height: 52,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          for (final sp in sports)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: GestureDetector(
+                onTap: () => setState(() => _sport = sp.id),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  decoration: BoxDecoration(
+                    gradient: _sport == sp.id ? Ms10Colors.gradient : null,
+                    color: _sport == sp.id ? null : Ms10Colors.surface,
+                    borderRadius: BorderRadius.circular(20),
+                    border: _sport == sp.id
+                        ? null
+                        : Border.all(color: const Color(0x22FFFFFF)),
+                  ),
+                  child: Row(children: [
+                    Text(sp.emoji, style: const TextStyle(fontSize: 15)),
+                    const SizedBox(width: 6),
+                    Text(sp.nameAr,
+                        style: TextStyle(
+                            color: _sport == sp.id
+                                ? Colors.white
+                                : Ms10Colors.textMuted,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13)),
+                  ]),
+                ),
+              ),
+            ),
         ],
       ),
     );

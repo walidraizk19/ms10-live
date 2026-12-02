@@ -21,7 +21,7 @@ class EspnApi {
 
   /// Fetch scoreboard for one league. [date] is YYYYMMDD, null means today.
   static Future<List<FootyMatch>> scoreboard(String slug, {String? date}) async {
-    var url = '$_base/scoreboard?slug=$slug';
+    var url = '$_base/scoreboard?slug=$slug${_sportQ(slug)}';
     if (date != null) url += '&dates=$date';
     final res = await http
         .get(Uri.parse(url))
@@ -42,8 +42,10 @@ class EspnApi {
   }
 
   /// All configured ESPN leagues for one date. Failures per league are skipped.
-  static Future<List<FootyMatch>> allScoreboards({String? date}) async {
-    final targets = leagues.where((l) => !l.viaEgyptApi).toList();
+  static Future<List<FootyMatch>> allScoreboards(
+      {String? date, String sport = 'football'}) async {
+    final targets =
+        leagues.where((l) => !l.viaEgyptApi && l.sport == sport).toList();
     final results = await Future.wait(targets.map(
         (l) => scoreboard(l.slug, date: date).then((v) => v).catchError((_) => <FootyMatch>[])));
     final out = <FootyMatch>[];
@@ -77,6 +79,7 @@ class EspnApi {
       final awayName = awayTeam['displayName'] as String? ?? '';
       return FootyMatch(
         id: e['id'].toString(),
+        sport: sportOfLeague(slug),
         leagueSlug: slug,
         leagueAr: leagueAr,
         home: homeName,
@@ -101,7 +104,7 @@ class EspnApi {
 
   /// Standings via the server proxy (ESPN CDN endpoint upstream).
   static Future<List<StandingRow>> standings(String slug) async {
-    final url = '$_base/standings?slug=$slug';
+    final url = '$_base/standings?slug=$slug${_sportQ(slug)}';
     final res = await http
         .get(Uri.parse(url))
         .timeout(const Duration(seconds: 15));
@@ -257,6 +260,11 @@ const _statLabelsAr = <String, String>{
 
 /// 'IPS leads series 5-0' -> 'إيبسويتش تاون متقدم في المواجهات 5-0';
 /// 'Series tied 2-2' -> 'المواجهات متعادلة 2-2'. Unknown shapes pass through.
+String _sportQ(String slug) {
+  final espn = espnSportOf(sportOfLeague(slug));
+  return espn == 'soccer' ? '' : '&sport=$espn';
+}
+
 String _seriesAr(String raw) {
   final lead =
       RegExp(r'^([A-Z]{2,4}) leads series ([0-9-]+)').firstMatch(raw);
@@ -307,7 +315,7 @@ class EspnDetailApi {
 
   static Future<List<TeamPick>> teams(String slug) async {
     final res = await http
-        .get(Uri.parse('$_base/teams?slug=$slug'))
+        .get(Uri.parse('$_base/teams?slug=$slug${_sportQ(slug)}'))
         .timeout(const Duration(seconds: 15));
     if (res.statusCode != 200) {
       throw ApiException('teams $slug: HTTP ${res.statusCode}');
@@ -350,7 +358,7 @@ class EspnDetailApi {
 
   static Future<MatchDetail> summary(String slug, String eventId) async {
     final res = await http
-        .get(Uri.parse('$_base/summary?slug=$slug&event=$eventId'))
+        .get(Uri.parse('$_base/summary?slug=$slug&event=$eventId${_sportQ(slug)}'))
         .timeout(const Duration(seconds: 15));
     if (res.statusCode != 200) {
       throw ApiException('summary $eventId: HTTP ${res.statusCode}');
@@ -614,11 +622,16 @@ class EspnDetailApi {
         if (rm['homeAway'] != homeAway) continue;
         for (final p in (rm['roster'] as List? ?? const [])) {
           final pm = p as Map<String, dynamic>;
+          final athleteId =
+              ((pm['athlete'] as Map?)?['id'] ?? '').toString();
           out.add(LineupPlayer(
             name: ((pm['athlete'] as Map?)?['displayName'] ?? '').toString(),
             position: ((pm['position'] as Map?)?['abbreviation'] ?? '').toString(),
             number: (pm['jersey'] ?? '').toString(),
             starter: pm['starter'] == true,
+            photo: athleteId.isEmpty
+                ? ''
+                : 'https://a.espncdn.com/i/headshots/soccer/players/full/$athleteId.png',
           ));
         }
       }
@@ -703,7 +716,7 @@ class EspnDetailApi {
         .where((g) => g.id.isNotEmpty)
         .take(5)
         .map((g) => http
-            .get(Uri.parse('$_base/summary?slug=$slug&event=${g.id}'))
+            .get(Uri.parse('$_base/summary?slug=$slug&event=${g.id}${_sportQ(slug)}'))
             .timeout(const Duration(seconds: 15))
             .then((res) {
           if (res.statusCode != 200) return;
@@ -741,7 +754,8 @@ class EspnDetailApi {
   static Future<Map<String, KeyPlayer?>> keyPlayers(
       String slug, String homeId, String awayId) async {
     final res = await http
-        .get(Uri.parse('$_base/scorers?slug=$slug&home=$homeId&away=$awayId'))
+        .get(Uri.parse(
+            '$_base/scorers?slug=$slug&home=$homeId&away=$awayId${_sportQ(slug)}'))
         .timeout(const Duration(seconds: 25));
     if (res.statusCode != 200) {
       throw ApiException('scorers $slug: HTTP ${res.statusCode}');
@@ -756,10 +770,412 @@ class EspnDetailApi {
           name: name,
           goals: n('goals'),
           assists: n('assists'),
-          apps: n('apps'));
+          apps: n('apps'),
+          photo: (v['photo'] ?? '').toString());
     }
 
     final d = json.decode(res.body) as Map<String, dynamic>;
     return {'home': parse(d['home']), 'away': parse(d['away'])};
+  }
+}
+
+// ─────────────────────────── basketball ───────────────────────────
+class EspnBasketballApi {
+  static const _base = String.fromEnvironment('ESPN_BASE',
+      defaultValue: '$kServerBase/api/espn');
+
+  static const _statLabels = <String, String>{
+    'fieldGoalPct': 'نسبة التسجيل %',
+    'threePointFieldGoalPct': 'نسبة الثلاثيات %',
+    'freeThrowPct': 'نسبة الرميات الحرة %',
+    'totalRebounds': 'الريباوند',
+    'assists': 'الأسيست',
+    'steals': 'السرقات',
+    'blocks': 'البلوكات',
+    'turnovers': 'فقدان الكرة',
+  };
+
+  static Future<BBSummary> summary(String slug, String eventId) async {
+    final res = await http
+        .get(Uri.parse('$_base/summary?slug=$slug&event=$eventId&sport=basketball'))
+        .timeout(const Duration(seconds: 15));
+    if (res.statusCode != 200) {
+      throw ApiException('bb summary $slug/$eventId: HTTP ${res.statusCode}');
+    }
+    final data = json.decode(res.body) as Map<String, dynamic>;
+
+    // quarters from the header competitors
+    var homeQ = <String>[];
+    var awayQ = <String>[];
+    final comps = (((data['header'] as Map?)?['competitions'] as List?)
+            ?.firstOrNull as Map?)?['competitors'] as List? ??
+        const [];
+    for (final c in comps) {
+      final ls = ((c as Map)['linescores'] as List? ?? const [])
+          .map((l) => (((l as Map)['displayValue']) ?? (l['value'] ?? ''))
+              .toString())
+          .toList();
+      if (c['homeAway'] == 'home') {
+        homeQ = ls;
+      } else {
+        awayQ = ls;
+      }
+    }
+
+    // box score players
+    List<BBPlayerLine> box(Map<String, dynamic> teamGroup) {
+      final out = <BBPlayerLine>[];
+      for (final grp in (teamGroup['statistics'] as List? ?? const [])) {
+        final keys =
+            ((grp as Map)['keys'] as List? ?? const []).cast<String>();
+        int idx(String k) => keys.indexOf(k);
+        for (final a in (grp['athletes'] as List? ?? const [])) {
+          final am = a as Map<String, dynamic>;
+          final athlete = am['athlete'] as Map? ?? const {};
+          final stats =
+              (am['stats'] as List? ?? const []).map((e) => e.toString()).toList();
+          String v(String k) {
+            final i = idx(k);
+            return i >= 0 && i < stats.length ? stats[i] : '';
+          }
+
+          if ((am['didNotPlay'] as bool?) == true) continue;
+          out.add(BBPlayerLine(
+            name: (athlete['displayName'] ?? '').toString(),
+            jersey: (athlete['jersey'] ?? '').toString(),
+            starter: am['starter'] as bool? ?? false,
+            minutes: v('minutes'),
+            points: v('points'),
+            rebounds: v('rebounds'),
+            assists: v('assists'),
+          ));
+        }
+        break; // first statistics group carries the full line
+      }
+      out.sort((a, b) {
+        if (a.starter != b.starter) return a.starter ? -1 : 1;
+        return (int.tryParse(b.points) ?? 0) - (int.tryParse(a.points) ?? 0);
+      });
+      return out;
+    }
+
+    final players = (data['boxscore'] as Map?)?['players'] as List? ?? const [];
+    var homeBox = <BBPlayerLine>[];
+    var awayBox = <BBPlayerLine>[];
+    // boxscore.players order matches header competitors order (home first in
+    // ESPN payloads); fall back to comparing team names if needed.
+    if (players.isNotEmpty) {
+      final homeName = comps
+          .where((c) => (c as Map)['homeAway'] == 'home')
+          .map((c) =>
+              (((c as Map)['team'] as Map?)?['displayName'] ?? '').toString())
+          .firstOrNull;
+      for (final pg in players) {
+        final name =
+            ((((pg as Map)['team']) as Map?)?['displayName'] ?? '').toString();
+        if (name == homeName) {
+          homeBox = box(pg as Map<String, dynamic>);
+        } else {
+          awayBox = box(pg as Map<String, dynamic>);
+        }
+      }
+    }
+
+    // team stats
+    final teamStats = <TeamStatLine>[];
+    final teams = (data['boxscore'] as Map?)?['teams'] as List? ?? const [];
+    if (teams.length == 2) {
+      Map<String, String> read(Map t) => {
+            for (final s in (t['statistics'] as List? ?? const []))
+              (s as Map)['name'] as String? ?? '':
+                  (s['displayValue'] ?? '').toString(),
+          };
+      final t0 = read(teams[0] as Map);
+      final t1 = read(teams[1] as Map);
+      for (final e in _statLabels.entries) {
+        if (t0.containsKey(e.key) || t1.containsKey(e.key)) {
+          teamStats.add(TeamStatLine(
+              name: e.key,
+              labelAr: e.value,
+              homeVal: t0[e.key] ?? '',
+              awayVal: t1[e.key] ?? ''));
+        }
+      }
+    }
+
+    // head-to-head via seasonseries (same flat-competitors shape as soccer)
+    final h2h = <H2HGame>[];
+    final ss = (data['seasonseries'] as List?) ?? const [];
+    if (ss.isNotEmpty) {
+      for (final g in ((ss.first as Map)['events'] as List? ?? const [])) {
+        final gm = g as Map<String, dynamic>;
+        List? gc = gm['competitors'] as List?;
+        if (gc == null) {
+          final nested = gm['competitions'] as List?;
+          if (nested != null && nested.isNotEmpty) {
+            gc = (nested.first as Map)['competitors'] as List?;
+          }
+        }
+        String homeT = '', awayT = '', hs = '', as = '';
+        for (final c in (gc ?? const [])) {
+          final cm = c as Map<String, dynamic>;
+          final name =
+              ((cm['team'] as Map?)?['displayName'] ?? '').toString();
+          final score = (cm['score'] ?? '').toString();
+          if (cm['homeAway'] == 'home') {
+            homeT = name;
+            hs = score;
+          } else {
+            awayT = name;
+            as = score;
+          }
+        }
+        if (homeT.isEmpty || awayT.isEmpty) continue;
+        h2h.add(H2HGame(
+          id: (gm['id'] ?? '').toString(),
+          date: DateTime.tryParse((gm['date'] ?? '').toString()),
+          homeTeam: homeT,
+          awayTeam: awayT,
+          homeScore: hs,
+          awayScore: as,
+          leagueAr: leagueNameAr(slug),
+        ));
+      }
+    }
+
+    return BBSummary(
+      homeQuarters: homeQ,
+      awayQuarters: awayQ,
+      homeBox: homeBox,
+      awayBox: awayBox,
+      teamStats: teamStats,
+      venue: (((data['gameInfo'] as Map?)?['venue'] as Map?)?['fullName'] ?? '')
+          .toString(),
+      h2hGames: h2h,
+    );
+  }
+
+  /// Conference standings for basketball leagues (v2 endpoint upstream).
+  /// Returns (conference name, rows) sections.
+  static Future<List<MapEntry<String, List<BBStandRow>>>> standings(
+      String slug) async {
+    final res = await http
+        .get(Uri.parse('$_base/standings?slug=$slug&sport=basketball'))
+        .timeout(const Duration(seconds: 15));
+    if (res.statusCode != 200) {
+      throw ApiException('bb standings $slug: HTTP ${res.statusCode}');
+    }
+    final data = json.decode(res.body) as Map<String, dynamic>;
+    final out = <MapEntry<String, List<BBStandRow>>>[];
+    for (final child in (data['children'] as List? ?? const [])) {
+      final conf = ((child as Map)['name'] ?? '').toString();
+      final entries =
+          ((child['standings'] as Map?)?['entries'] as List? ?? const []);
+      final rows = <BBStandRow>[];
+      for (final en in entries) {
+        final em = en as Map<String, dynamic>;
+        final team = em['team'] as Map? ?? const {};
+        String stat(String n) {
+          for (final s in (em['stats'] as List? ?? const [])) {
+            if ((s as Map)['name'] == n) {
+              return (s['displayValue'] ?? s['value'] ?? '').toString();
+            }
+          }
+          return '';
+        }
+
+        rows.add(BBStandRow(
+          seed: int.tryParse(stat('playoffSeed')) ?? rows.length + 1,
+          team: (team['displayName'] ?? '').toString(),
+          logo: ((team['logos'] as List?)?.firstOrNull as Map?)?['href']
+              as String?,
+          wins: int.tryParse(stat('wins')) ?? 0,
+          losses: int.tryParse(stat('losses')) ?? 0,
+          pct: stat('winPercent'),
+          gamesBehind: stat('gamesBehind'),
+        ));
+      }
+      rows.sort((a, b) => a.seed.compareTo(b.seed));
+      out.add(MapEntry(conf, rows));
+    }
+    return out;
+  }
+}
+
+// ─────────────────────────── tennis ───────────────────────────
+class EspnTennisApi {
+  static const _base = String.fromEnvironment('ESPN_BASE',
+      defaultValue: '$kServerBase/api/espn');
+
+  /// One tour's scoreboard: tournaments -> draws -> matches, flattened.
+  static Future<List<TennisMatch>> scoreboard(String tour,
+      {String? date}) async {
+    var url = '$_base/scoreboard?slug=$tour&sport=tennis';
+    if (date != null) url += '&dates=$date';
+    final res = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 15));
+    if (res.statusCode != 200) {
+      throw ApiException('tennis $tour: HTTP ${res.statusCode}');
+    }
+    final data = json.decode(res.body) as Map<String, dynamic>;
+    final out = <TennisMatch>[];
+    for (final ev in (data['events'] as List? ?? const [])) {
+      final tournament = ((ev as Map)['name'] ?? '').toString();
+      for (final g in (ev['groupings'] as List? ?? const [])) {
+        final draw = (((g as Map)['grouping'] as Map?)?['displayName'] ?? '')
+            .toString();
+        for (final c in (g['competitions'] as List? ?? const [])) {
+          final m = _parseMatch(
+              c as Map<String, dynamic>, tour, tournament, draw);
+          if (m != null) out.add(m);
+        }
+      }
+    }
+    out.sort((a, b) => a.startUtc.compareTo(b.startUtc));
+    return out;
+  }
+
+  /// Both tours for one date.
+  static Future<List<TennisMatch>> allScoreboards({String? date}) async {
+    final results = await Future.wait(['atp', 'wta'].map((t) =>
+        scoreboard(t, date: date)
+            .then((v) => v)
+            .catchError((_) => <TennisMatch>[])));
+    return [...results[0], ...results[1]];
+  }
+
+  static TennisMatch? _parseMatch(Map<String, dynamic> c, String tour,
+      String tournament, String draw) {
+    try {
+      final comps = (c['competitors'] as List?) ?? const [];
+      if (comps.length < 2) return null;
+      String name(Map cm) {
+        final athlete = cm['athlete'] as Map?;
+        if (athlete != null) return (athlete['displayName'] ?? '').toString();
+        final roster = cm['roster'] as Map?;
+        if (roster != null) return (roster['displayName'] ?? '').toString();
+        return '';
+      }
+
+      String flag(Map cm) {
+        final athlete = cm['athlete'] as Map?;
+        final f = (athlete?['flag'] as Map?)?['href'];
+        if (f != null) return f.toString();
+        final athletes = (cm['roster'] as Map?)?['athletes'] as List?;
+        if (athletes != null && athletes.isNotEmpty) {
+          return ((((athletes.first as Map)['flag'] as Map?)?['href']) ?? '')
+              .toString();
+        }
+        return '';
+      }
+
+      List<String> sets(Map cm) =>
+          ((cm['linescores'] as List?) ?? const [])
+              .map((l) => (((l as Map)['displayValue']) ??
+                      (l['value'] ?? ''))
+                  .toString())
+              .where((v) => v.isNotEmpty && v != '0.0' || v == '0')
+              .map((v) => v.endsWith('.0')
+                  ? v.substring(0, v.length - 2)
+                  : v)
+              .toList();
+
+      final status = (c['status'] as Map?)?['type'] as Map? ?? const {};
+      final round = (((c['round'] as Map?)?['displayName']) ??
+              (c['notes'] as List?)?.firstOrNull?['headline'] ??
+              '')
+          .toString();
+      final c1 = comps[0] as Map<String, dynamic>;
+      final c2 = comps[1] as Map<String, dynamic>;
+      return TennisMatch(
+        id: (c['id'] ?? '').toString(),
+        tour: tour,
+        tournament: tournament,
+        round: round.isNotEmpty ? round : draw,
+        player1: name(c1),
+        player2: name(c2),
+        flag1: flag(c1),
+        flag2: flag(c2),
+        rank1: ((c1['curatedRank'] as Map?)?['current'] as num? ?? 0).toInt(),
+        rank2: ((c2['curatedRank'] as Map?)?['current'] as num? ?? 0).toInt(),
+        sets1: sets(c1),
+        sets2: sets(c2),
+        winner1: c1['winner'] == true,
+        winner2: c2['winner'] == true,
+        state: (status['state'] ?? 'pre').toString(),
+        detail: (status['shortDetail'] ?? '').toString(),
+        startUtc:
+            DateTime.tryParse((c['date'] ?? '').toString())?.toUtc() ??
+                DateTime.now().toUtc(),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
+extension EspnSeasonSchedule on EspnApi {
+  /// A team's season matches inside one competition (server-proxied).
+  static Future<List<SeasonGame>> teamSchedule(String slug, String teamId,
+      {String sport = 'football'}) async {
+    final espnSport = espnSportOf(sport);
+    final res = await http
+        .get(Uri.parse(
+            '${EspnApi._base}/teamSchedule?slug=$slug&team=$teamId${espnSport == 'soccer' ? '' : '&sport=$espnSport'}'))
+        .timeout(const Duration(seconds: 15));
+    if (res.statusCode != 200) {
+      throw ApiException('teamSchedule $slug/$teamId: HTTP ${res.statusCode}');
+    }
+    final data = json.decode(res.body) as Map<String, dynamic>;
+    final out = <SeasonGame>[];
+    for (final ev in (data['events'] as List? ?? const [])) {
+      final e = ev as Map<String, dynamic>;
+      final comp = ((e['competitions'] as List?)?.firstOrNull ?? const {})
+          as Map<String, dynamic>;
+      final comps = (comp['competitors'] as List? ?? const [])
+          .cast<Map<String, dynamic>>();
+      if (comps.length < 2) continue;
+      Map<String, dynamic>? us;
+      Map<String, dynamic>? them;
+      for (final c in comps) {
+        final tid = ((c['team'] as Map?)?['id'] ?? c['id'] ?? '').toString();
+        if (tid == teamId) {
+          us = c;
+        } else {
+          them = c;
+        }
+      }
+      if (us == null || them == null) continue;
+      final state =
+          (((comp['status'] as Map?)?['type'] as Map?)?['state'] ?? 'pre')
+              .toString();
+      final sf = ((us['score'] as Map?)?['displayValue'] ?? '').toString();
+      final sa = ((them['score'] as Map?)?['displayValue'] ?? '').toString();
+      var result = '';
+      if (state == 'post') {
+        final f = int.tryParse(sf) ?? 0;
+        final a = int.tryParse(sa) ?? 0;
+        result = f > a ? 'W' : (f < a ? 'L' : 'D');
+      }
+      final logos = ((them['team'] as Map?)?['logos'] as List?) ?? const [];
+      out.add(SeasonGame(
+        id: (e['id'] ?? '').toString(),
+        dateUtc: DateTime.tryParse((e['date'] ?? '').toString())?.toUtc() ??
+            DateTime.now().toUtc(),
+        opponent: ((them['team'] as Map?)?['shortDisplayName'] ??
+                (them['team'] as Map?)?['displayName'] ??
+                '')
+            .toString(),
+        opponentLogo: logos.isNotEmpty
+            ? (((logos.first as Map)['href']) ?? '').toString()
+            : '',
+        isHome: us['homeAway'] == 'home',
+        scoreFor: state == 'pre' ? '' : sf,
+        scoreAgainst: state == 'pre' ? '' : sa,
+        state: state,
+        result: result,
+      ));
+    }
+    out.sort((a, b) => a.dateUtc.compareTo(b.dateUtc));
+    return out;
   }
 }

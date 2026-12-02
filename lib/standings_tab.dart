@@ -4,17 +4,19 @@ import 'leagues.dart';
 import 'widgets.dart';
 import 'theme.dart';
 import 'tournament.dart';
+import 'tennis.dart';
 
 /// Tab 4: grid of tournament icons; tapping opens the tournament page.
 class TournamentsTab extends StatelessWidget {
-  const TournamentsTab({super.key});
+  final String sport;
+  const TournamentsTab({super.key, this.sport = 'football'});
 
   @override
   Widget build(BuildContext context) {
     return ListView(
       padding: const EdgeInsets.all(14),
       children: [
-        for (final section in leagueGroups()) ...[
+        for (final section in leagueGroups(sport: sport)) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(2, 8, 2, 8),
             child: Text(section.key,
@@ -49,7 +51,9 @@ class _LeagueTile extends StatelessWidget {
       borderRadius: BorderRadius.circular(16),
       onTap: () {
         Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => TournamentPage(league: league)));
+            builder: (_) => league.sport == 'tennis'
+                ? TennisTourPage(league: league)
+                : TournamentPage(league: league)));
       },
       child: Container(
         decoration: BoxDecoration(

@@ -2,6 +2,8 @@ import 'models.dart';
 
 String _logo(String id) =>
     'https://a.espncdn.com/i/leaguelogos/soccer/500-dark/$id.png';
+String _blogo(String id) =>
+    'https://a.espncdn.com/i/leaguelogos/basketball/500-dark/$id.png';
 
 // Every slug below was verified live against ESPN's scoreboard endpoint
 // (200 + valid leagues/events payload) before being listed.
@@ -42,13 +44,26 @@ final leagues = <LeagueDef>[
   LeagueDef('usa.1', 'الدوري الأمريكي MLS', logoUrl: _logo('19'), group: 'دوريات أخرى'),
   // العالم
   LeagueDef('fifa.cwc', 'كأس العالم للأندية', logoUrl: _logo('1932'), group: 'العالم'),
+  // ───────────────────────── سلة ─────────────────────────
+  // Verified live: nba + mens-college-basketball scoreboards return real
+  // events; euroleague excluded (ESPN feed stale/empty).
+  LeagueDef('nba', 'الدوري الأمريكي NBA',
+      logoUrl: _blogo('500'), group: 'أمريكا', sport: 'basketball'),
+  LeagueDef('mens-college-basketball', 'دوري الجامعات NCAA',
+      group: 'أمريكا', sport: 'basketball'),
+  LeagueDef('wnba', 'الدوري الأمريكي للسيدات WNBA',
+      logoUrl: _blogo('59'), group: 'أمريكا', sport: 'basketball'),
+  // ───────────────────────── تنس ─────────────────────────
+  const LeagueDef('atp', 'جولة المحترفين ATP', group: 'الرجال', sport: 'tennis'),
+  const LeagueDef('wta', 'جولة المحترفات WTA', group: 'السيدات', sport: 'tennis'),
 ];
 
-/// Ordered (group, leagues) sections for pickers.
-List<MapEntry<String, List<LeagueDef>>> leagueGroups() {
+/// Ordered (group, leagues) sections for pickers, one sport at a time.
+List<MapEntry<String, List<LeagueDef>>> leagueGroups(
+    {String sport = 'football'}) {
   final order = <String>[];
   final byGroup = <String, List<LeagueDef>>{};
-  for (final l in leagues) {
+  for (final l in leagues.where((l) => l.sport == sport)) {
     final g = l.group.isEmpty ? 'أخرى' : l.group;
     byGroup.putIfAbsent(g, () {
       order.add(g);
@@ -64,6 +79,17 @@ String leagueNameAr(String slug, {String? fallback}) {
   }
   return fallback ?? slug;
 }
+
+/// Which app sport a league slug belongs to.
+String sportOfLeague(String slug) {
+  for (final l in leagues) {
+    if (l.slug == slug) return l.sport;
+  }
+  return 'football';
+}
+
+/// ESPN API sport path segment for an app sport id.
+String espnSportOf(String appSport) => sportById(appSport).espnSport;
 
 String _norm(String s) {
   var t = s.toLowerCase();
@@ -280,4 +306,11 @@ String teamNameAr(String englishName) {
   final hit2 = _teamArRaw[stripped];
   if (hit2 != null) return hit2;
   return englishName;
+}
+
+LeagueDef? leagueBySlug(String slug) {
+  for (final l in leagues) {
+    if (l.slug == slug) return l;
+  }
+  return null;
 }

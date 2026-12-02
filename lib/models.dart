@@ -17,6 +17,7 @@ class FootyMatch {
   final String? homeLogo;
   final String? awayLogo;
   final bool fromEgyptApi;
+  final String sport; // 'football', 'basketball'
 
   const FootyMatch({
     required this.id,
@@ -37,6 +38,7 @@ class FootyMatch {
     this.homeLogo,
     this.awayLogo,
     this.fromEgyptApi = false,
+    this.sport = 'football',
   });
 
   bool get isLive => state == 'in';
@@ -94,10 +96,34 @@ class LeagueDef {
   final bool viaEgyptApi;
   final String? logoUrl;
   final String group; // country / confederation (Arabic), '' = ungrouped
+  final String sport; // 'football', 'basketball', 'tennis'
 
   const LeagueDef(this.slug, this.nameAr,
-      {this.viaEgyptApi = false, this.logoUrl, this.group = ''});
+      {this.viaEgyptApi = false,
+      this.logoUrl,
+      this.group = '',
+      this.sport = 'football'});
 }
+
+/// A top-level sport section of the app. Each one should feel like a
+/// standalone app: its own competitions, matches, standings and detail pages.
+class SportDef {
+  final String id; // 'football', 'basketball', 'tennis'
+  final String nameAr;
+  final String emoji;
+  final String espnSport; // soccer / basketball / tennis
+
+  const SportDef(this.id, this.nameAr, this.emoji, this.espnSport);
+}
+
+const sports = <SportDef>[
+  SportDef('football', 'كورة قدم', '⚽', 'soccer'),
+  SportDef('basketball', 'سلة', '🏀', 'basketball'),
+  SportDef('tennis', 'تنس', '🎾', 'tennis'),
+];
+
+SportDef sportById(String id) =>
+    sports.firstWhere((s) => s.id == id, orElse: () => sports.first);
 
 class MatchEvent {
   final String type; // goal, yellow, red, sub, penalty, whistle, other
@@ -160,12 +186,14 @@ class LineupPlayer {
   final String position;
   final String number;
   final bool starter;
+  final String photo; // headshot URL, '' = monogram fallback
 
   const LineupPlayer({
     required this.name,
     required this.position,
     required this.number,
     required this.starter,
+    this.photo = '',
   });
 }
 
@@ -207,6 +235,7 @@ class KeyPlayer {
   final int goals;
   final int assists;
   final int apps;
+  final String photo; // server-provided headshot, '' = monogram fallback
 
   const KeyPlayer({
     this.id = '',
@@ -214,11 +243,8 @@ class KeyPlayer {
     this.goals = 0,
     this.assists = 0,
     this.apps = 0,
+    this.photo = '',
   });
-
-  String get photo => id.isEmpty
-      ? ''
-      : 'https://a.espncdn.com/i/headshots/soccer/players/full/$id.png';
 }
 
 /// One recent match of a team (from ESPN lastFiveGames), team-perspective.
@@ -356,5 +382,134 @@ class TeamPick {
     required this.nameAr,
     this.logo,
     required this.leagueSlug,
+  });
+}
+
+// ─────────────────────────── basketball ───────────────────────────
+
+class BBPlayerLine {
+  final String name;
+  final String jersey;
+  final bool starter;
+  final String minutes;
+  final String points;
+  final String rebounds;
+  final String assists;
+
+  const BBPlayerLine({
+    required this.name,
+    this.jersey = '',
+    this.starter = false,
+    this.minutes = '',
+    this.points = '',
+    this.rebounds = '',
+    this.assists = '',
+  });
+}
+
+class BBStandRow {
+  final int seed;
+  final String team;
+  final String? logo;
+  final int wins;
+  final int losses;
+  final String pct;
+  final String gamesBehind;
+
+  const BBStandRow({
+    required this.seed,
+    required this.team,
+    this.logo,
+    required this.wins,
+    required this.losses,
+    this.pct = '',
+    this.gamesBehind = '',
+  });
+}
+
+class BBSummary {
+  final List<String> homeQuarters;
+  final List<String> awayQuarters;
+  final List<BBPlayerLine> homeBox;
+  final List<BBPlayerLine> awayBox;
+  final List<TeamStatLine> teamStats;
+  final String venue;
+  final List<H2HGame> h2hGames;
+
+  const BBSummary({
+    this.homeQuarters = const [],
+    this.awayQuarters = const [],
+    this.homeBox = const [],
+    this.awayBox = const [],
+    this.teamStats = const [],
+    this.venue = '',
+    this.h2hGames = const [],
+  });
+}
+
+// ─────────────────────────── tennis ───────────────────────────
+
+class TennisMatch {
+  final String id;
+  final String tour; // 'atp' | 'wta'
+  final String tournament; // English tournament name from the provider
+  final String round; // e.g. 'Final', 'Semi-finals' ('' when unknown)
+  final String player1;
+  final String player2;
+  final String flag1; // country flag URL, '' when missing
+  final String flag2;
+  final int rank1; // 0 = unranked/unknown
+  final int rank2;
+  final List<String> sets1; // games per set, e.g. ['6','3']
+  final List<String> sets2;
+  final bool winner1;
+  final bool winner2;
+  final String state; // pre, in, post
+  final String detail; // shortDetail from the provider
+  final DateTime startUtc;
+
+  const TennisMatch({
+    required this.id,
+    required this.tour,
+    required this.tournament,
+    this.round = '',
+    required this.player1,
+    required this.player2,
+    this.flag1 = '',
+    this.flag2 = '',
+    this.rank1 = 0,
+    this.rank2 = 0,
+    this.sets1 = const [],
+    this.sets2 = const [],
+    this.winner1 = false,
+    this.winner2 = false,
+    this.state = 'pre',
+    this.detail = '',
+    required this.startUtc,
+  });
+}
+
+/// One match in a team's season within a competition (schedule endpoint).
+class SeasonGame {
+  final String id;
+  final DateTime dateUtc;
+  final String opponent;
+  final String opponentLogo;
+  final bool isHome;
+  final String scoreFor; // '' when not played
+  final String scoreAgainst;
+  final String state; // pre, in, post
+  final String result; // W, D, L, '' when not played
+
+  const SeasonGame({
+    required this.id,
+    required this.dateUtc,
+    required this.opponent,
+    this.opponentLogo = '',
+    this.isHome = true,
+    this.scoreFor = '',
+    this.scoreAgainst = '',
+    this.state = 'pre',
+    this.result = '',
   });
 }

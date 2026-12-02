@@ -4,12 +4,13 @@ import 'models.dart';
 import 'prefs.dart';
 import 'widgets.dart';
 import 'theme.dart';
-import 'detail.dart';
+import 'tennis.dart';
 
 /// Tab 2: fixtures by date (yesterday / today / tomorrow and arrows),
 /// grouped by league, including the Egyptian league via our server.
 class MatchesTab extends StatefulWidget {
-  const MatchesTab({super.key});
+  final String sport;
+  const MatchesTab({super.key, this.sport = 'football'});
   @override
   State<MatchesTab> createState() => _MatchesTabState();
 }
@@ -18,6 +19,7 @@ class _MatchesTabState extends State<MatchesTab>
     with AutomaticKeepAliveClientMixin {
   DateTime _date = DateTime.now();
   List<FootyMatch>? _matches;
+  List<TennisMatch>? _tennis;
   bool _failed = false;
   List<String> _favLeagues = const [];
   TeamPick? _favTeam;
@@ -59,8 +61,7 @@ class _MatchesTabState extends State<MatchesTab>
 
   void _openDetail(FootyMatch m) {
     if (m.fromEgyptApi) return;
-    Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => MatchDetailPage(match: m)));
+    openMatchDetail(context, m);
   }
 
   String get _espnDate =>
@@ -69,10 +70,21 @@ class _MatchesTabState extends State<MatchesTab>
   Future<void> _load() async {
     setState(() {
       _matches = null;
+      _tennis = null;
       _failed = false;
     });
+    if (widget.sport == 'tennis') {
+      try {
+        final all = await EspnTennisApi.allScoreboards(date: _espnDate);
+        if (mounted) setState(() => _tennis = all);
+      } catch (_) {
+        if (mounted) setState(() => _failed = true);
+      }
+      return;
+    }
     try {
-      final all = await EspnApi.allScoreboards(date: _espnDate);
+      final all =
+          await EspnApi.allScoreboards(date: _espnDate, sport: widget.sport);
       all.sort((a, b) => a.startUtc.compareTo(b.startUtc));
       if (mounted) setState(() => _matches = all);
     } catch (_) {
@@ -138,6 +150,7 @@ class _MatchesTabState extends State<MatchesTab>
 
   Widget _body(List<FootyMatch>? ms) {
     if (_failed) return ErrorView(message: 'load', onRetry: _load);
+    if (widget.sport == 'tennis') return _tennisBody();
     if (ms == null) return const LoadingView();
     var shown = ms;
     if (_favOnly) {
@@ -163,6 +176,34 @@ class _MatchesTabState extends State<MatchesTab>
       children.add(LeagueHeader(title: names[slug] ?? slug));
       children.addAll(byLeague[slug]!
           .map((m) => MatchCard(m: m, onTap: () => _openDetail(m))));
+    }
+    children.add(const SizedBox(height: 20));
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(children: children),
+    );
+  }
+
+  Widget _tennisBody() {
+    final ms = _tennis;
+    if (ms == null) return const LoadingView();
+    if (ms.isEmpty) {
+      return RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(children: const [
+          SizedBox(height: 160),
+          EmptyView(text: 'مفيش ماتشات تنس في اليوم ده'),
+        ]),
+      );
+    }
+    final byTournament = <String, List<TennisMatch>>{};
+    for (final m in ms) {
+      byTournament.putIfAbsent(m.tournament, () => []).add(m);
+    }
+    final children = <Widget>[];
+    for (final t in byTournament.keys) {
+      children.add(LeagueHeader(title: t));
+      children.addAll(byTournament[t]!.map((m) => TennisMatchCard(m: m)));
     }
     children.add(const SizedBox(height: 20));
     return RefreshIndicator(

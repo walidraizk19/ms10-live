@@ -27,6 +27,9 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
   KeyPlayer? _awayKey;
   bool _keysLoaded = false;
   List<StandingRow>? _table;
+  List<SeasonGame>? _homeSeason;
+  List<SeasonGame>? _awaySeason;
+  int _seasonTeam = 0; // 0 = home, 1 = away
   bool _failed = false;
   Timer? _refresh;
   Timer? _countdown;
@@ -39,6 +42,7 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
     super.initState();
     _load();
     _loadTable();
+    _loadSeason();
     if (widget.match.isLive) {
       _refresh = Timer.periodic(const Duration(seconds: 60), (_) => _load());
     }
@@ -99,6 +103,26 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
       final s = await EspnDetailApi.h2hTopScorers(
           widget.match.leagueSlug, d.h2hGames);
       if (mounted) setState(() => _h2hScorers = s);
+    } catch (_) {}
+  }
+
+  Future<void> _loadSeason() async {
+    final m = widget.match;
+    if (m.sport != 'football') return;
+    if (m.homeId.isEmpty || m.awayId.isEmpty) return;
+    try {
+      final results = await Future.wait([
+        EspnSeasonSchedule.teamSchedule(m.leagueSlug, m.homeId)
+            .catchError((_) => <SeasonGame>[]),
+        EspnSeasonSchedule.teamSchedule(m.leagueSlug, m.awayId)
+            .catchError((_) => <SeasonGame>[]),
+      ]);
+      if (mounted) {
+        setState(() {
+          _homeSeason = results[0];
+          _awaySeason = results[1];
+        });
+      }
     } catch (_) {}
   }
 
@@ -316,6 +340,10 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
           ],
           const SizedBox(height: 10),
           _matchInfoCard(m),
+          if (_homeSeason != null || _awaySeason != null) ...[
+            const SizedBox(height: 10),
+            _seasonCard(m),
+          ],
           if (d.events.isNotEmpty) ...[
             const SizedBox(height: 10),
             _eventsCard(d),
@@ -480,6 +508,114 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
     );
   }
 
+  /// Season matches of one of the two teams in this competition.
+  Widget _seasonCard(FootyMatch m) {
+    final games = _seasonTeam == 0 ? _homeSeason : _awaySeason;
+    if (games == null) {
+      return _card(const Padding(
+          padding: EdgeInsets.all(24), child: LoadingView()));
+    }
+    if (games.isEmpty) return const SizedBox.shrink();
+    final played = games.where((g) => g.state == 'post').toList();
+    final upcoming = games.where((g) => g.state != 'post').toList();
+    final shown = <SeasonGame>[
+      ...played.length > 5 ? played.sublist(played.length - 5) : played,
+      ...upcoming.length > 3 ? upcoming.sublist(0, 3) : upcoming,
+    ];
+    return _card(
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const _SectionTitle('ماتشاتهم في البطولة الموسم ده'),
+        const SizedBox(height: 10),
+        _teamChips(
+          home: m.homeAr,
+          away: m.awayAr,
+          selected: _seasonTeam,
+          onPick: (i) => setState(() => _seasonTeam = i),
+        ),
+        const SizedBox(height: 8),
+        for (final g in shown) _seasonRow(g),
+      ]),
+    );
+  }
+
+  Widget _seasonRow(SeasonGame g) {
+    final local = g.dateUtc.toLocal();
+    final isCurrent = g.id == widget.match.id;
+    Color rc;
+    String rt;
+    switch (g.result) {
+      case 'W':
+        rc = const Color(0xFF2ECC71);
+        rt = 'ف';
+        break;
+      case 'L':
+        rc = Ms10Colors.liveRed;
+        rt = 'خ';
+        break;
+      case 'D':
+        rc = Ms10Colors.textMuted;
+        rt = 'ت';
+        break;
+      default:
+        rc = Ms10Colors.surface;
+        rt = '';
+    }
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: isCurrent
+            ? Ms10Colors.purple.withValues(alpha: 0.25)
+            : Ms10Colors.surface,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+            color: isCurrent
+                ? Ms10Colors.cyan.withValues(alpha: 0.5)
+                : const Color(0x14FFFFFF)),
+      ),
+      child: Row(children: [
+        SizedBox(
+          width: 40,
+          child: Text(DateFormat('d/M').format(local),
+              style: const TextStyle(
+                  color: Ms10Colors.textMuted, fontSize: 11.5))),
+        TeamLogo(url: g.opponentLogo, name: g.opponent, size: 20),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            '${g.isHome ? 'ضد' : 'عند'} ${g.opponent}',
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+                color: Ms10Colors.textPrimary, fontSize: 12.5),
+          ),
+        ),
+        if (g.state == 'post')
+          Text('${g.scoreFor} - ${g.scoreAgainst}',
+              style: const TextStyle(
+                  color: Ms10Colors.textPrimary,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12.5))
+        else
+          Text(DateFormat('HH:mm').format(local),
+              style: const TextStyle(color: Ms10Colors.cyan, fontSize: 12)),
+        if (rt.isNotEmpty) ...[
+          const SizedBox(width: 6),
+          Container(
+            width: 20,
+            height: 20,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: rc, shape: BoxShape.circle),
+            child: Text(rt,
+                style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 11)),
+          ),
+        ],
+      ]),
+    );
+  }
+
   Widget _infoRow(IconData icon, String k, String v) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
@@ -566,15 +702,18 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
           const SizedBox(height: 6),
           for (final p in bench)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 3),
+              padding: const EdgeInsets.symmetric(vertical: 4),
               child: Row(children: [
-                _numBadge(p.number),
+                playerPhoto(p.photo, p.name, 15, ring: false),
                 const SizedBox(width: 8),
                 Expanded(
                     child: Text(p.name,
                         style:
                             const TextStyle(color: Ms10Colors.textPrimary))),
-                Text(p.position,
+                Text(
+                    p.position == 'SUB'
+                        ? p.number
+                        : '${p.position} • ${p.number}',
                     style: const TextStyle(
                         color: Ms10Colors.textMuted, fontSize: 12)),
               ]),
@@ -744,46 +883,6 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
     ]);
   }
 
-  // Photo with gradient ring + monogram fallback (no broken images).
-  Widget _playerPhoto(String url, String name, double r, {bool ring = true}) {
-    final words = name.trim().split(RegExp(r'\s+'));
-    final initials = words
-        .where((w) => w.isNotEmpty)
-        .take(2)
-        .map((w) => w.characters.first.toUpperCase())
-        .join();
-    final monogram = Container(
-      decoration: const BoxDecoration(
-          shape: BoxShape.circle, gradient: Ms10Colors.gradient),
-      alignment: Alignment.center,
-      child: Text(initials.isEmpty ? '؟' : initials,
-          style: TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-              fontSize: r * 0.7)),
-    );
-    final img = url.isEmpty
-        ? monogram
-        : ClipOval(
-            child: Image.network(url,
-                width: r * 2,
-                height: r * 2,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => monogram),
-          );
-    return Container(
-      width: r * 2 + 5,
-      height: r * 2 + 5,
-      padding: const EdgeInsets.all(2.5),
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: ring ? Ms10Colors.gradient : null,
-        border: ring ? null : Border.all(color: const Color(0x33FFFFFF)),
-      ),
-      child: ClipOval(child: img is ClipOval ? img : img),
-    );
-  }
-
   Widget _statChip(String value) {
     return Container(
       width: 56,
@@ -806,7 +905,7 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
     final away = _awayKey;
     Widget side(KeyPlayer? p, String fallbackTeam) {
       return Column(children: [
-        _playerPhoto(p?.photo ?? '', p?.name ?? fallbackTeam, 34),
+        playerPhoto(p?.photo ?? '', p?.name ?? fallbackTeam, 34),
         const SizedBox(height: 6),
         Text(p?.name ?? fallbackTeam,
             maxLines: 1,
@@ -877,7 +976,7 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
           for (var i = 0; i < top.length; i++)
             Expanded(
               child: Column(children: [
-                _playerPhoto(top[i].photo, top[i].name, 28, ring: i == 0),
+                playerPhoto(top[i].photo, top[i].name, 28, ring: i == 0),
                 const SizedBox(height: 6),
                 Text(top[i].name,
                     maxLines: 1,
@@ -1361,22 +1460,32 @@ class LineupPitch extends StatelessWidget {
         ? '${p.name.split(' ').first.characters.first}. ${p.name.split(' ').last}'
         : p.name;
     return Column(mainAxisSize: MainAxisSize.min, children: [
-      Container(
-        width: 34,
-        height: 34,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: Ms10Colors.gradient,
-          border: Border.all(color: Colors.white, width: 1.5),
-          boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 4)],
+      Stack(children: [
+        Container(
+          decoration: const BoxDecoration(shape: BoxShape.circle, boxShadow: [
+            BoxShadow(color: Colors.black54, blurRadius: 4)
+          ]),
+          child: playerPhoto(p.photo, p.name, 17),
         ),
-        child: Text(p.number,
-            style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-                fontSize: 13)),
-      ),
+        if (p.number.isNotEmpty)
+          Positioned(
+            left: 0,
+            bottom: 0,
+            child: Container(
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: Ms10Colors.bg,
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 1),
+              ),
+              child: Text(p.number,
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 8)),
+            ),
+          ),
+      ]),
       const SizedBox(height: 2),
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
@@ -1720,4 +1829,44 @@ class EventsTimeline extends StatelessWidget {
       ]),
     );
   }
+}
+
+// Photo with gradient ring + monogram fallback (no broken images).
+Widget playerPhoto(String url, String name, double r, {bool ring = true}) {
+  final words = name.trim().split(RegExp(r'\s+'));
+  final initials = words
+      .where((w) => w.isNotEmpty)
+      .take(2)
+      .map((w) => w.characters.first.toUpperCase())
+      .join();
+  final monogram = Container(
+    decoration: const BoxDecoration(
+        shape: BoxShape.circle, gradient: Ms10Colors.gradient),
+    alignment: Alignment.center,
+    child: Text(initials.isEmpty ? '؟' : initials,
+        style: TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+            fontSize: r * 0.7)),
+  );
+  final img = url.isEmpty
+      ? monogram
+      : ClipOval(
+          child: Image.network(url,
+              width: r * 2,
+              height: r * 2,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => monogram),
+        );
+  return Container(
+    width: r * 2 + 5,
+    height: r * 2 + 5,
+    padding: const EdgeInsets.all(2.5),
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      gradient: ring ? Ms10Colors.gradient : null,
+      border: ring ? null : Border.all(color: const Color(0x33FFFFFF)),
+    ),
+    child: ClipOval(child: img),
+  );
 }

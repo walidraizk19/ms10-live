@@ -7,7 +7,6 @@ import 'api.dart';
 import 'models.dart';
 import 'widgets.dart';
 import 'theme.dart';
-import 'detail.dart';
 
 /// Tournament page: matches by date, standings, and Arabic news for one league.
 class TournamentPage extends StatefulWidget {
@@ -48,11 +47,16 @@ class _TournamentPageState extends State<TournamentPage> {
                       _seg('مباشر', 0),
                       _seg('الأخبار', 1),
                     ]
-                  : [
-                      _seg('المباريات', 0),
-                      _seg('الترتيب', 1),
-                      _seg('الأخبار', 2),
-                    ],
+                  : widget.league.sport == 'basketball'
+                      ? [
+                          _seg('المباريات', 0),
+                          _seg('الترتيب', 1),
+                        ]
+                      : [
+                          _seg('المباريات', 0),
+                          _seg('الترتيب', 1),
+                          _seg('الأخبار', 2),
+                        ],
             ),
           ),
           Expanded(child: _body()),
@@ -83,6 +87,11 @@ class _TournamentPageState extends State<TournamentPage> {
       return _section == 1
           ? TournamentNews(league: widget.league)
           : const EgyptLiveSection();
+    }
+    if (widget.league.sport == 'basketball') {
+      return _section == 1
+          ? BasketballStandingsSection(slug: widget.league.slug)
+          : TournamentMatches(league: widget.league);
     }
     switch (_section) {
       case 1:
@@ -146,8 +155,7 @@ class _TournamentMatchesState extends State<TournamentMatches>
 
   void _openDetail(FootyMatch m) {
     if (m.fromEgyptApi) return;
-    Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => MatchDetailPage(match: m)));
+    openMatchDetail(context, m);
   }
 
   @override
@@ -502,9 +510,126 @@ class _EgyptLiveSectionState extends State<EgyptLiveSection>
       child: ListView(children: [
         ...ms.map((m) => MatchCard(
             m: m,
-            onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => MatchDetailPage(match: m))))),
+            onTap: () => openMatchDetail(context, m))),
         const SizedBox(height: 20),
+      ]),
+    );
+  }
+}
+
+/// Conference standings for basketball leagues (NBA/WNBA/NCAA).
+class BasketballStandingsSection extends StatefulWidget {
+  final String slug;
+  const BasketballStandingsSection({super.key, required this.slug});
+
+  @override
+  State<BasketballStandingsSection> createState() =>
+      _BasketballStandingsSectionState();
+}
+
+class _BasketballStandingsSectionState
+    extends State<BasketballStandingsSection> {
+  List<MapEntry<String, List<BBStandRow>>>? _sections;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _sections = null;
+      _failed = false;
+    });
+    try {
+      final st = await EspnBasketballApi.standings(widget.slug);
+      if (mounted) setState(() => _sections = st);
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_failed) return ErrorView(message: 'load', onRetry: _load);
+    final sections = _sections;
+    if (sections == null) return const LoadingView();
+    if (sections.isEmpty) {
+      return const EmptyView(text: 'الترتيب مش متاح دلوقتي');
+    }
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(children: [
+        for (final section in sections) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
+            child: Text(
+                section.key
+                    .replaceAll('Eastern Conference', 'المنطقة الشرقية')
+                    .replaceAll('Western Conference', 'المنطقة الغربية'),
+                style: const TextStyle(
+                    color: Ms10Colors.cyan,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14)),
+          ),
+          _headerRow(),
+          for (final r in section.value)
+            Container(
+              margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+              decoration: BoxDecoration(
+                color: Ms10Colors.card,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0x14FFFFFF)),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              child: Row(children: [
+                SizedBox(
+                    width: 24,
+                    child: Text('${r.seed}',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: Ms10Colors.textMuted))),
+                TeamLogo(url: r.logo, name: r.team, size: 24),
+                const SizedBox(width: 8),
+                Expanded(
+                    child: Text(r.team,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 13))),
+                _cell('${r.wins}'),
+                _cell('${r.losses}'),
+                _cell(r.pct),
+                _cell(r.gamesBehind),
+              ]),
+            ),
+        ],
+        const SizedBox(height: 20),
+      ]),
+    );
+  }
+
+  Widget _cell(String v) => SizedBox(
+      width: 34,
+      child: Text(v,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 12, color: Ms10Colors.textMuted)));
+
+  Widget _headerRow() {
+    const style = TextStyle(fontSize: 11, color: Ms10Colors.textMuted);
+    Widget h(String t, [double w = 34]) => SizedBox(
+        width: w, child: Text(t, textAlign: TextAlign.center, style: style));
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(22, 4, 22, 0),
+      child: Row(children: [
+        h('#', 24),
+        const SizedBox(width: 32),
+        const Expanded(child: Text('الفريق', style: style)),
+        h('فاز'),
+        h('خسر'),
+        h('%'),
+        h('خلف'),
       ]),
     );
   }
