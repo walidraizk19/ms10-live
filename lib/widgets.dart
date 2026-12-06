@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -84,6 +85,92 @@ class _LiveDotState extends State<LiveDot> with SingleTickerProviderStateMixin {
   }
 }
 
+
+/// The in-match clock: minutes and seconds, ticking locally between polls.
+///
+/// The provider's clock is the anchor. ESPN sends elapsed seconds aligned to
+/// the whole minute; 365 sends real seconds. Between polls the seconds are
+/// counted here from the last fetched value and a new poll re-anchors it. It
+/// never rolls into the next minute on its own - the provider decides when the
+/// minute turns over - so the clock can lag the truth by under a minute but
+/// can never run ahead of it. Half-time holds it still.
+class LiveClock extends StatefulWidget {
+  final int anchorSeconds; // 0 = the provider gave no clock
+  final String fallback; // shown when there is no clock, e.g. 63'
+  final bool frozen; // half-time
+  final TextStyle? style;
+  const LiveClock({
+    super.key,
+    required this.anchorSeconds,
+    this.fallback = '',
+    this.frozen = false,
+    this.style,
+  });
+
+  @override
+  State<LiveClock> createState() => _LiveClockState();
+}
+
+class _LiveClockState extends State<LiveClock> {
+  Timer? _timer;
+  DateTime _anchorAt = DateTime.now();
+  int _shown = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _anchor();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+  }
+
+  @override
+  void didUpdateWidget(covariant LiveClock old) {
+    super.didUpdateWidget(old);
+    if (old.anchorSeconds != widget.anchorSeconds ||
+        old.frozen != widget.frozen) {
+      _anchor();
+    }
+  }
+
+  void _anchor() {
+    _anchorAt = DateTime.now();
+    _shown = widget.anchorSeconds;
+  }
+
+  void _tick() {
+    if (!mounted || widget.anchorSeconds <= 0 || widget.frozen) return;
+    final elapsed = DateTime.now().difference(_anchorAt).inSeconds;
+    final cap = (widget.anchorSeconds ~/ 60) * 60 + 59;
+    final v = (widget.anchorSeconds + elapsed).clamp(0, cap);
+    if (v != _shown) setState(() => _shown = v);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.anchorSeconds <= 0) {
+      return Text(widget.fallback, style: widget.style);
+    }
+    final v = _shown <= 0 ? widget.anchorSeconds : _shown;
+    final mm = (v ~/ 60).toString();
+    final ss = (v % 60).toString().padLeft(2, '0');
+    return Text('$mm:$ss',
+        textDirection: ui.TextDirection.ltr, style: widget.style);
+  }
+}
+
+/// True when the provider is telling us the match is at half-time.
+bool isHalfTime(FootyMatch m) {
+  final min = m.minute.trim().toUpperCase();
+  final det = m.detail.trim().toUpperCase();
+  return min == 'HT' || min == 'نصف' || det == 'HT' || det == 'HALFTIME' || det == 'HALF TIME';
+}
+
 class MatchCard extends StatelessWidget {
   final FootyMatch m;
   final VoidCallback? onTap;
@@ -110,8 +197,10 @@ class MatchCard extends StatelessWidget {
               children: [
                 const LiveDot(),
                 const SizedBox(width: 5),
-                Text(
-                  m.minute.isNotEmpty ? m.minute : 'مباشر',
+                LiveClock(
+                  anchorSeconds: m.clockSeconds,
+                  fallback: m.minute.isNotEmpty ? m.minute : 'مباشر',
+                  frozen: isHalfTime(m),
                   style: const TextStyle(
                       color: Ms10Colors.liveRed,
                       fontWeight: FontWeight.w800,

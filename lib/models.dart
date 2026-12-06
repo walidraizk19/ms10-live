@@ -12,6 +12,10 @@ class FootyMatch {
   final String awayScore;
   final String state; // pre, in, post
   final String minute; // displayClock like 67' or HT
+  /// The provider's own clock in seconds when it sends one (ESPN sends the
+  /// elapsed seconds, aligned to the minute; 365 sends real seconds). 0 when
+  /// the provider gives only the minute - never invented here.
+  final int clockSeconds;
   final String detail; // shortDetail from provider
   final DateTime startUtc;
   final String? homeLogo;
@@ -33,6 +37,7 @@ class FootyMatch {
     required this.awayScore,
     required this.state,
     required this.minute,
+    this.clockSeconds = 0,
     required this.detail,
     required this.startUtc,
     this.homeLogo,
@@ -353,6 +358,11 @@ class MatchDetail {
   final List<LineupPlayer> awayLineup;
   final String venue; // stadium name (+ city)
   final String referee; // empty when not confirmed yet
+  /// Live status as the summary reports it now, so a page open for a while
+  /// re-anchors its clock instead of trusting the minute it was opened with.
+  final int liveClock; // seconds, 0 = provider gave no clock
+  final String liveMinute; // displayClock, e.g. 63' or HT
+  final bool liveHalftime;
 
   const MatchDetail({
     required this.events,
@@ -371,6 +381,9 @@ class MatchDetail {
     this.awayLineup = const [],
     this.venue = '',
     this.referee = '',
+    this.liveClock = 0,
+    this.liveMinute = '',
+    this.liveHalftime = false,
   });
 }
 

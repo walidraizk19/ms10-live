@@ -330,6 +330,13 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
     );
   }
 
+  /// The minute text to show when the provider sends no clock at all.
+  String _liveFallback(FootyMatch m) {
+    final fromSummary = _detail?.liveMinute ?? '';
+    if (fromSummary.isNotEmpty) return fromSummary;
+    return m.minute.isNotEmpty ? m.minute : 'مباشر';
+  }
+
   Widget _centerBlock(FootyMatch m) {
     // Weekday in Arabic, digits always Western (user's standing ask).
     final dateFmt =
@@ -357,7 +364,14 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               const LiveDot(),
               const SizedBox(width: 5),
-              Text(m.minute.isNotEmpty ? m.minute : 'مباشر',
+              // The summary re-anchors this every poll, so a page left open
+              // keeps counting instead of freezing on the minute it opened.
+              LiveClock(
+                  anchorSeconds: (_detail != null && _detail!.liveClock > 0)
+                      ? _detail!.liveClock
+                      : m.clockSeconds,
+                  fallback: _liveFallback(m),
+                  frozen: (_detail?.liveHalftime ?? false) || isHalfTime(m),
                   style: const TextStyle(
                       color: Ms10Colors.liveRed,
                       fontWeight: FontWeight.w800,

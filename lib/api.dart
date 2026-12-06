@@ -92,6 +92,7 @@ class EspnApi {
         awayScore: (away['score'] ?? '').toString(),
         state: type['state'] as String? ?? 'pre',
         minute: status['displayClock'] as String? ?? '',
+        clockSeconds: ((status['clock'] as num?) ?? 0).toInt(),
         detail: type['shortDetail'] as String? ?? '',
         startUtc: DateTime.parse(e['date'] as String),
         homeLogo: homeTeam['logo'] as String?,
@@ -710,7 +711,27 @@ class EspnDetailApi {
       return first;
     }
 
+    // Live status, straight from the summary header.
+    int liveClock = 0;
+    String liveMinute = '';
+    bool liveHalftime = false;
+    {
+      final comps = ((data['header'] as Map?)?['competitions'] as List?);
+      if (comps != null && comps.isNotEmpty) {
+        final st = ((comps.first as Map)['status'] as Map?) ?? const {};
+        liveClock = ((st['clock'] as num?) ?? 0).toInt();
+        liveMinute = (st['displayClock'] ?? '').toString();
+        final t = (st['type'] as Map?) ?? const {};
+        final nm = '${t['name'] ?? ''} ${t['description'] ?? ''}';
+        liveHalftime = nm.toLowerCase().contains('halftime') ||
+            liveMinute.toUpperCase() == 'HT';
+      }
+    }
+
     return MatchDetail(
+      liveClock: liveClock,
+      liveMinute: liveMinute,
+      liveHalftime: liveHalftime,
       events: events.reversed.toList(),
       stats: stats,
       h2hSummary: h2hSummary,
