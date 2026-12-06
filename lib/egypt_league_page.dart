@@ -176,7 +176,7 @@ class _EgyptLeaguePageState extends State<EgyptLeaguePage> {
   }
 
   Widget _fixtureRow(EgyFixture f, String compTitle) {
-    final live = f.state == 'in';
+    final live = f.isLiveNow;
     final done = f.state == 'post';
     return InkWell(
       borderRadius: BorderRadius.circular(12),

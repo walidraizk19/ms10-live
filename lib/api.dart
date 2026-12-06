@@ -1262,6 +1262,16 @@ class EgyFixture {
     required this.awayScore,
   });
 
+  /// The source can leave a fixture flagged live long after it ended -
+  /// koraplus still calls an 18 November cup tie "in" in December. A fixture
+  /// is only treated as live when its kickoff is close to now, so the app
+  /// never shows a red LIVE badge on a match that finished weeks ago.
+  bool get isLiveNow {
+    if (state != 'in') return false;
+    final diff = DateTime.now().difference(date.toLocal()).inMinutes;
+    return diff > -180 && diff < 240;
+  }
+
   String get timeLabel {
     final d = date.toLocal();
     final h = d.hour % 12 == 0 ? 12 : d.hour % 12;

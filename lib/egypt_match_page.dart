@@ -79,7 +79,7 @@ class _EgyptMatchPageState extends State<EgyptMatchPage> {
 
   Widget _header() {
     final f = widget.fixture;
-    final live = f.state == 'in';
+    final live = f.isLiveNow;
     final done = f.state == 'post';
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 12, 12, 6),

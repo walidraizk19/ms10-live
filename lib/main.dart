@@ -94,6 +94,11 @@ class _HomeShellState extends State<HomeShell> {
               away: qp['away'] ?? 'Crystal Palace',
               homeAr: qp['homeAr'] ?? 'تشيلسي',
               awayAr: qp['awayAr'] ?? 'كريستال بالاس',
+              // QA: the crests the fixture row on home would carry. Without
+              // them the header draws its monogram fallback, which once cost
+              // us a false "crests are broken" report.
+              homeLogo: qp['hlogo'],
+              awayLogo: qp['alogo'],
               homeScore: qp['hs'] ?? '0',
               awayScore: qp['as'] ?? '0',
               state: qp['state'] ?? 'pre',

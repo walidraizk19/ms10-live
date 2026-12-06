@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 
 import 'api.dart';
@@ -248,6 +250,9 @@ class _ClubPageState extends State<ClubPage> {
               style: const TextStyle(color: Ms10Colors.textMuted, fontSize: 12)),
           trailing: Text(
             g.state == 'pre' ? '' : '${g.scoreFor} - ${g.scoreAgainst}',
+            // Same RTL trap as the fixture rows: the dash between two digits
+            // reorders them in an Arabic paragraph.
+            textDirection: ui.TextDirection.ltr,
             style: const TextStyle(fontWeight: FontWeight.bold),
           ),
         ),
