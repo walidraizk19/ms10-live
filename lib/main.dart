@@ -18,6 +18,7 @@ import 'basketball_detail.dart';
 import 'models.dart';
 import 'tournament.dart';
 import 'caf_pages.dart';
+import 'match_sheets.dart';
 import 'leagues.dart';
 import 'live_tab.dart';
 import 'matches_tab.dart';
@@ -177,6 +178,39 @@ class _HomeShellState extends State<HomeShell> {
         Navigator.of(context).push(MaterialPageRoute(
             builder: (_) => EgyptLeaguePage(
                 onlyCid: Uri.base.queryParameters['cid'] ?? '')));
+      });
+    }
+    if (Uri.base.queryParameters['demo'] == 'h2h') {
+      // QA only: the last-meetings screen for one fixture, built from that
+      // fixture's own summary so the rows are the real ones.
+      final qp = Uri.base.queryParameters;
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) return;
+        MatchDetail? d;
+        try {
+          d = await EspnDetailApi.summary(
+              qp['slug'] ?? 'esp.1', qp['event'] ?? '401879222');
+        } catch (_) {}
+        if (!mounted) return;
+        Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => H2HMeetingsPage(
+                  homeAr: qp['homeAr'] ?? 'اتلتيكو مدريد',
+                  awayAr: qp['awayAr'] ?? 'ريال بيتيس',
+                  homeEn: qp['home'] ?? 'Atlético Madrid',
+                  awayEn: qp['away'] ?? 'Real Betis',
+                  games: d?.h2hGames ?? const [],
+                )));
+      });
+    }
+    if (Uri.base.queryParameters['demo'] == 'table') {
+      final qp = Uri.base.queryParameters;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => LeagueTablePage(
+                  slug: qp['slug'] ?? 'esp.1',
+                  titleAr: qp['leagueAr'] ?? 'الدوري الإسباني',
+                )));
       });
     }
     if (Uri.base.queryParameters['demo'] == 'club') {

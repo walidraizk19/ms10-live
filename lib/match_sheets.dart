@@ -1,0 +1,189 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+import 'models.dart';
+import 'theme.dart';
+import 'tournament.dart';
+
+/// The last five meetings between the two teams, opened from عرض الكل on the
+/// match page. Rows come straight from the summary the two-row card already
+/// uses; nothing is invented and a short list says so instead of padding.
+class H2HMeetingsPage extends StatelessWidget {
+  final String homeAr;
+  final String awayAr;
+
+  /// The provider's own names for the two teams, so a row can be shown with the
+  /// Arabic name the rest of the app uses without guessing which is which.
+  final String homeEn;
+  final String awayEn;
+  final List<H2HGame> games;
+
+  const H2HMeetingsPage({
+    super.key,
+    required this.homeAr,
+    required this.awayAr,
+    this.homeEn = '',
+    this.awayEn = '',
+    required this.games,
+  });
+
+  /// The Arabic name when the row is one of these two teams, else the
+  /// provider's own name: never an invented translation.
+  String _name(String en) {
+    final n = en.trim().toLowerCase();
+    if (homeEn.trim().toLowerCase() == n) return homeAr;
+    if (awayEn.trim().toLowerCase() == n) return awayAr;
+    return en;
+  }
+
+  static const _wanted = 5;
+
+  /// Newest first, undated rows last, at most [_wanted].
+  List<H2HGame> get _latest {
+    final sorted = [...games]..sort((a, b) {
+        final ad = a.date;
+        final bd = b.date;
+        if (ad == null && bd == null) return 0;
+        if (ad == null) return 1;
+        if (bd == null) return -1;
+        return bd.compareTo(ad);
+      });
+    return sorted.take(_wanted).toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = _latest;
+    return Scaffold(
+      backgroundColor: Ms10Colors.bg,
+      appBar: AppBar(title: const Text('المواجهات السابقة')),
+      body: rows.isEmpty
+          ? const Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Text('مفيش مواجهات سابقة مسجلة بينهم',
+                    style: TextStyle(color: Ms10Colors.textMuted)),
+              ),
+            )
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 24),
+              children: [
+                Text('$homeAr × $awayAr',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                        color: Ms10Colors.textMuted,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.bold)),
+                const SizedBox(height: 10),
+                for (final g in rows) _row(g),
+                if (rows.length < _wanted)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Text(
+                        'المصدر رجع ${rows.length} مواجهات بس، مفيش غيرهم مسجل',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                            color: Ms10Colors.textFaint, fontSize: 11.5)),
+                  ),
+              ],
+            ),
+    );
+  }
+
+  Widget _row(H2HGame g) {
+    final date =
+        g.date == null ? '' : DateFormat('d/M/yyyy').format(g.date!.toLocal());
+    final hs = int.tryParse(g.homeScore);
+    final as_ = int.tryParse(g.awayScore);
+    String? winner;
+    if (hs != null && as_ != null) {
+      if (hs > as_) {
+        winner = g.homeTeam;
+      } else if (as_ > hs) {
+        winner = g.awayTeam;
+      }
+    }
+    final drawn = hs != null && as_ != null && hs == as_;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+      decoration: Ms10Colors.cardDeco(radius: 14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Text(date,
+              style:
+                  const TextStyle(color: Ms10Colors.textMuted, fontSize: 11)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(g.leagueAr,
+                textAlign: TextAlign.end,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                    color: Ms10Colors.textMuted, fontSize: 11)),
+          ),
+        ]),
+        const SizedBox(height: 6),
+        Row(children: [
+          Expanded(
+            child: Text(_name(g.homeTeam),
+                textAlign: TextAlign.end,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    color: winner == g.homeTeam
+                        ? Ms10Colors.gold
+                        : Ms10Colors.textPrimary,
+                    fontWeight: winner == g.homeTeam
+                        ? FontWeight.w800
+                        : FontWeight.normal)),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Column(children: [
+              Text('${g.homeScore} - ${g.awayScore}',
+                  style: const TextStyle(
+                      color: Ms10Colors.cyan, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 2),
+              Text(
+                  drawn
+                      ? 'تعادل'
+                      : (winner == null ? '' : 'فوز ${_name(winner)}'),
+                  style: const TextStyle(
+                      color: Ms10Colors.textFaint, fontSize: 9.5)),
+            ]),
+          ),
+          Expanded(
+            child: Text(_name(g.awayTeam),
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    color: winner == g.awayTeam
+                        ? Ms10Colors.gold
+                        : Ms10Colors.textPrimary,
+                    fontWeight: winner == g.awayTeam
+                        ? FontWeight.w800
+                        : FontWeight.normal)),
+          ),
+        ]),
+      ]),
+    );
+  }
+}
+
+/// The whole league table for the competition the match belongs to, opened
+/// from عرض الكل on الترتيب الحالي. It is the same table the competition page
+/// draws, from the same standings source, not a second opinion.
+class LeagueTablePage extends StatelessWidget {
+  final String slug;
+  final String titleAr;
+
+  const LeagueTablePage({super.key, required this.slug, required this.titleAr});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Ms10Colors.bg,
+      appBar: AppBar(
+          title: Text(titleAr.isEmpty ? 'الترتيب' : 'ترتيب $titleAr')),
+      body: TournamentStandings(league: LeagueDef(slug, titleAr)),
+    );
+  }
+}

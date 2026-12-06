@@ -6,6 +6,7 @@ import 'api.dart';
 import 'models.dart';
 import 'theme.dart';
 import 'leagues.dart' show teamNameAr;
+import 'match_sheets.dart';
 import 'widgets.dart';
 
 /// Match detail in the 365Scores layout, MS10 identity:
@@ -522,7 +523,12 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _cardHeader('المواجهات السابقة', onSeeAll: () {
-            DefaultTabController.of(context).animateTo(3);
+            Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => H2HMeetingsPage(
+                      homeAr: m.homeAr,
+                      awayAr: m.awayAr,
+                      games: d.h2hGames,
+                    )));
           }),
           const SizedBox(height: 12),
           Row(
@@ -585,7 +591,11 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _cardHeader('الترتيب الحالي', onSeeAll: () {
-            DefaultTabController.of(context).animateTo(4);
+            Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => LeagueTablePage(
+                      slug: m.leagueSlug,
+                      titleAr: m.leagueAr,
+                    )));
           }),
           const SizedBox(height: 10),
           ...rows,
