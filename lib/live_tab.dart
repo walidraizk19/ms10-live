@@ -34,6 +34,8 @@ class _LiveTabState extends State<LiveTab> with AutomaticKeepAliveClientMixin {
   @override
   void initState() {
     super.initState();
+    final sec = int.tryParse(Uri.base.queryParameters['section'] ?? '');
+    if (sec != null && sec >= 0 && sec <= 2) _section = sec;
     _init();
     _timer = Timer.periodic(const Duration(seconds: 60), (_) => _load());
   }

@@ -8,6 +8,7 @@ import 'api.dart';
 import 'prefs.dart';
 import 'sound_settings.dart';
 import 'search_page.dart';
+import 'club_page.dart';
 import 'onboarding.dart';
 import 'detail.dart';
 import 'basketball_detail.dart';
@@ -105,6 +106,22 @@ class _HomeShellState extends State<HomeShell> {
               builder: (_) =>
                   MatchDetailPage(initialTab: tabIdx, match: dm)));
         }
+      });
+    }
+    if (Uri.base.queryParameters['demo'] == 'club') {
+      final qp = Uri.base.queryParameters;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => ClubPage(
+                  club: ClubHit(
+                    id: qp['id'] ?? '83',
+                    name: qp['name'] ?? 'Barcelona',
+                    slug: qp['slug'] ?? 'esp.1',
+                    logo: qp['logo'] ?? '',
+                    egypt: qp['egypt'] == '1',
+                  ),
+                )));
       });
     }
     if (Uri.base.queryParameters['demo'] == 'tennis') {
