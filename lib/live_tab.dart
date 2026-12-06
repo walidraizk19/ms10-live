@@ -7,6 +7,7 @@ import 'widgets.dart';
 import 'theme.dart';
 import 'tennis.dart';
 import 'leagues.dart';
+import 'home_sections.dart';
 
 /// Tab 1: live matches right now + today's upcoming, auto-refresh every 60s.
 /// Favorite team pinned on top; "المفضلة فقط" filter.
@@ -25,6 +26,7 @@ class _LiveTabState extends State<LiveTab> with AutomaticKeepAliveClientMixin {
   List<String> _favLeagues = const [];
   TeamPick? _favTeam;
   bool _favOnly = false;
+  int _section = 0; // 0 = live now, 1 = today's fixtures, 2 = finished
 
   @override
   bool get wantKeepAlive => true;
@@ -104,6 +106,17 @@ class _LiveTabState extends State<LiveTab> with AutomaticKeepAliveClientMixin {
   bool _isFavorite(FootyMatch m) =>
       _favLeagues.contains(m.leagueSlug) || _isFavTeamMatch(m);
 
+  String get _emptyText {
+    if (_favOnly) {
+      return _section == 0
+          ? 'مفيش مباريات شغالة لمفضلتك دلوقتي'
+          : 'مفيش مباريات لمفضلتك في القسم ده';
+    }
+    if (_section == 0) return 'مفيش مباريات شغالة دلوقتي';
+    if (_section == 1) return 'مفيش مباريات جاية النهاردة';
+    return 'مفيش مباريات خلصت النهاردة';
+  }
+
   void _openDetail(FootyMatch m) {
     if (m.fromEgyptApi) return; // Egypt detail arrives with the Egypt API key
     openMatchDetail(context, m);
@@ -113,14 +126,36 @@ class _LiveTabState extends State<LiveTab> with AutomaticKeepAliveClientMixin {
   Widget build(BuildContext context) {
     super.build(context);
     if (widget.sport == 'tennis') return _tennisBody();
-    final ms = _matches;
+    final all = _matches ?? const <FootyMatch>[];
+    return Column(children: [
+      HomeSectionBar(
+        index: _section,
+        liveCount: all.where((m) => m.isLive).length,
+        todayCount: all.where((m) => m.isPre).length,
+        doneCount: all.where((m) => m.isDone).length,
+        onChanged: (i) => setState(() => _section = i),
+      ),
+      Expanded(child: _footballBody(_matches)),
+    ]);
+  }
+
+  /// The live, today and finished sections are one scoreboard cut three ways:
+  /// the provider marks every match pre, in or post.
+  Widget _footballBody(List<FootyMatch>? ms) {
     if (_failed) {
       return ErrorView(message: 'load', onRetry: _load);
     }
     if (ms == null) return const LoadingView();
 
-    var shown = ms;
-    if (_favOnly) shown = ms.where(_isFavorite).toList();
+    var shown = _section == 0
+        ? ms.where((m) => m.isLive).toList()
+        : _section == 1
+            ? ms.where((m) => m.isPre).toList()
+            : ms.where((m) => m.isDone).toList();
+    if (_section == 2) {
+      shown = shown.reversed.toList(); // latest kickoff first once it is over
+    }
+    if (_favOnly) shown = shown.where(_isFavorite).toList();
 
     final favTeamMs = shown.where(_isFavTeamMatch).toList();
     final rest = shown.where((m) => !_isFavTeamMatch(m)).toList();
@@ -152,10 +187,7 @@ class _LiveTabState extends State<LiveTab> with AutomaticKeepAliveClientMixin {
     if (children.isEmpty ||
         (children.length == 1 && children.first is Padding)) {
       children.add(const SizedBox(height: 160));
-      children.add(EmptyView(
-          text: _favOnly
-              ? 'مفيش مباريات لمفضلتك النهاردة'
-              : 'مفيش مباريات النهاردة في البطولات دي'));
+      children.add(EmptyView(text: _emptyText));
     }
     children.add(const SizedBox(height: 20));
 
@@ -205,11 +237,30 @@ class _LiveTabState extends State<LiveTab> with AutomaticKeepAliveClientMixin {
   }
 
   Widget _tennisBody() {
+    final all = _tennis ?? const <TennisMatch>[];
+    return Column(children: [
+      HomeSectionBar(
+        index: _section,
+        liveCount: all.where((m) => m.state == 'in').length,
+        todayCount: all.where((m) => m.state == 'pre').length,
+        doneCount: all.where((m) => m.state == 'post').length,
+        onChanged: (i) => setState(() => _section = i),
+      ),
+      Expanded(child: _tennisList()),
+    ]);
+  }
+
+  Widget _tennisList() {
     if (_failed) return ErrorView(message: 'load', onRetry: _load);
     final ms = _tennis;
     if (ms == null) return const LoadingView();
+    final shown = _section == 0
+        ? ms.where((m) => m.state == 'in').toList()
+        : _section == 1
+            ? ms.where((m) => m.state == 'pre').toList()
+            : ms.where((m) => m.state == 'post').toList();
     final byTournament = <String, List<TennisMatch>>{};
-    for (final m in ms) {
+    for (final m in shown) {
       byTournament.putIfAbsent(m.tournament, () => []).add(m);
     }
     final children = <Widget>[];
@@ -219,7 +270,12 @@ class _LiveTabState extends State<LiveTab> with AutomaticKeepAliveClientMixin {
     }
     if (children.isEmpty) {
       children.add(const SizedBox(height: 160));
-      children.add(const EmptyView(text: 'مفيش ماتشات تنس النهاردة'));
+      children.add(EmptyView(
+          text: _section == 0
+              ? 'مفيش ماتشات تنس شغالة دلوقتي'
+              : _section == 1
+                  ? 'مفيش ماتشات تنس جاية النهاردة'
+                  : 'مفيش ماتشات تنس خلصت النهاردة'));
     }
     children.add(const SizedBox(height: 20));
     return RefreshIndicator(

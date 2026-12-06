@@ -1220,7 +1220,33 @@ class ClubHit {
   });
 }
 
+class ClubBio {
+  /// The article's own title. Empty when the source has none (the caller then
+  /// shows the club's name instead).
+  final String title;
+  final String text;
+  const ClubBio({this.title = '', required this.text});
+}
+
 class ClubApi {
+  /// The club's biography ("السيرة الذاتية"). Takes the club name as the user
+  /// knows it: the server maps an Arabic name to the article's English title
+  /// before looking it up, so "الأهلي" and "Al Ahly" reach the same article.
+  /// Returns null when there is no bio, which is not an error.
+  static Future<ClubBio?> bio(String name) async {
+    final res = await http
+        .get(Uri.parse(
+            '$kServerBase/api/club/bio?name=${Uri.encodeQueryComponent(name)}'))
+        .timeout(const Duration(seconds: 20));
+    if (res.statusCode != 200) return null;
+    final data = json.decode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+    final b = data['bio'];
+    if (b is! Map) return null;
+    final text = (b['text'] ?? '').toString().trim();
+    if (text.isEmpty) return null;
+    return ClubBio(title: (b['name'] ?? '').toString().trim(), text: text);
+  }
+
   /// Club search. Answers without a token, so it works before any sign-in.
   static Future<List<ClubHit>> search(String q) async {
     final res = await http

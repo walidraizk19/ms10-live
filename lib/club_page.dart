@@ -19,11 +19,25 @@ class _ClubPageState extends State<ClubPage> {
   bool _failed = false;
   List<SeasonGame> _games = const [];
   List<FootyMatch> _egypt = const [];
+  ClubBio? _bio;
+  bool _bioOpen = false;
 
   @override
   void initState() {
     super.initState();
     _load();
+    _loadBio();
+  }
+
+  /// The bio loads on its own so a slow article never holds up the fixtures,
+  /// and a missing bio is not an error: the card just does not show.
+  Future<void> _loadBio() async {
+    try {
+      final b = await ClubApi.bio(widget.club.name);
+      if (mounted) setState(() => _bio = b);
+    } catch (_) {
+      // keep the page as it is
+    }
   }
 
   Future<void> _load() async {
@@ -54,7 +68,10 @@ class _ClubPageState extends State<ClubPage> {
         setState(() => _loading = false);
         return;
       }
-      final games = await ServerApi.teamSchedule(widget.club.slug, widget.club.id);
+      // The season-schedule helper lives on the tennis API class but is
+      // sport-agnostic: it takes a competition slug and a team id and defaults
+      // to football.
+      final games = await EspnSeasonSchedule.teamSchedule(widget.club.slug, widget.club.id);
       if (!mounted) return;
       setState(() {
         _games = games;
@@ -77,6 +94,7 @@ class _ClubPageState extends State<ClubPage> {
         padding: const EdgeInsets.only(bottom: 24),
         children: [
           _header(),
+          _bioCard(),
           if (_loading)
             const Padding(
               padding: EdgeInsets.all(40),
@@ -130,6 +148,59 @@ class _ClubPageState extends State<ClubPage> {
           ),
         ]),
       );
+
+  Widget _bioCard() {
+    final bio = _bio;
+    if (bio == null) return const SizedBox.shrink();
+    final title = bio.title.isEmpty ? widget.club.name : bio.title;
+    final long = bio.text.length > 260;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Ms10Colors.card,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Ms10Colors.borderStrong),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Icon(Icons.menu_book_outlined, size: 16, color: Ms10Colors.cyan),
+          const SizedBox(width: 6),
+          const Text('السيرة الذاتية',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+        ]),
+        const SizedBox(height: 8),
+        Text(title,
+            style: const TextStyle(
+                fontWeight: FontWeight.w600,
+                fontSize: 13,
+                color: Ms10Colors.textPrimary)),
+        const SizedBox(height: 6),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 200),
+          alignment: Alignment.topCenter,
+          child: Text(
+            bio.text,
+            maxLines: _bioOpen ? null : 5,
+            overflow: _bioOpen ? TextOverflow.visible : TextOverflow.ellipsis,
+            style: const TextStyle(
+                color: Ms10Colors.textMuted, fontSize: 12.5, height: 1.6),
+          ),
+        ),
+        if (long) ...[
+          const SizedBox(height: 8),
+          GestureDetector(
+            onTap: () => setState(() => _bioOpen = !_bioOpen),
+            child: Text(_bioOpen ? 'أقل' : 'اقرأ المزيد',
+                style: const TextStyle(
+                    color: Ms10Colors.cyan,
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ]),
+    );
+  }
 
   Widget _note(String t) => Padding(
         padding: const EdgeInsets.all(28),
