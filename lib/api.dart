@@ -110,20 +110,34 @@ class EspnApi {
   /// in Arabic. Off by default: nothing replaces the provider table until the
   /// two have been compared row for row.
   static const _use365 = bool.fromEnvironment('USE_365_TABLES');
-  static const _comp365 = <String, int>{'bra.1': 113, 'arg.1': 72};
+  static const _comp365 = <String, int>{'bra.1': 113};
 
   static Future<List<StandingGroup>> standingsGroups(String slug) async {
     final c365 = _comp365[slug];
-    final url = (_use365 && c365 != null)
-        ? '$kServerBase/api/standings365?comp=$c365'
-        : '$_base/standings?slug=$slug${_sportQ(slug)}';
-    final res = await http
-        .get(Uri.parse(url))
-        .timeout(const Duration(seconds: 15));
-    if (res.statusCode != 200) {
-      throw ApiException('standings $slug: HTTP ${res.statusCode}');
+    Map<String, dynamic>? data;
+    if (_use365 && c365 != null) {
+      // 365 first when the flag is on, but a table must never go blank because
+      // one source is down: fall through to the provider we already ship.
+      try {
+        final r365 = await http
+            .get(Uri.parse('$kServerBase/api/standings365?comp=$c365'))
+            .timeout(const Duration(seconds: 15));
+        if (r365.statusCode == 200) {
+          data = json.decode(r365.body) as Map<String, dynamic>;
+        }
+      } catch (_) {
+        data = null;
+      }
     }
-    final data = json.decode(res.body) as Map<String, dynamic>;
+    if (data == null) {
+      final res = await http
+          .get(Uri.parse('$_base/standings?slug=$slug${_sportQ(slug)}'))
+          .timeout(const Duration(seconds: 15));
+      if (res.statusCode != 200) {
+        throw ApiException('standings $slug: HTTP ${res.statusCode}');
+      }
+      data = json.decode(res.body) as Map<String, dynamic>;
+    }
     final groups = (((data['content'] as Map?)?['standings'] as Map?)?['groups']
             as List?) ??
         const [];
