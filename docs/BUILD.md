@@ -61,10 +61,10 @@ code. Check the artifact afterwards (`aapt2 dump badging`) rather than assuming.
 
 ## Gradle memory tuning
 
-`android/gradle.properties` is tuned for 2 GB. Do not "clean it up":
+`android/gradle.properties` is tuned for a 2 GB box. Do not "clean it up":
 
 ```
-org.gradle.jvmargs=-Xmx768m -XX:MaxMetaspaceSize=512m -XX:ReservedCodeCacheSize=48m -XX:+UseSerialGC
+org.gradle.jvmargs=-Xmx512m -XX:MaxMetaspaceSize=512m -XX:ReservedCodeCacheSize=128m -XX:+UseSerialGC
 org.gradle.workers.max=1
 org.gradle.vfs.watch=false
 kotlin.daemon.jvmargs=-Xmx192m -XX:MaxMetaspaceSize=96m
@@ -72,6 +72,7 @@ android.useAndroidX=true
 android.newDsl=false
 android.builtInKotlin=false
 kotlin.compiler.execution.strategy=in-process
+kotlin.incremental=false
 org.gradle.parallel=false
 org.gradle.daemon=false
 android.enableAapt2daemon=false
@@ -79,18 +80,29 @@ android.enableAapt2daemon=false
 
 Why each one matters:
 
-- `-Xmx768m`: the daemon is killed above roughly this. R8 also dies on metaspace,
-  which is why release builds run with `isMinifyEnabled = false` and
-  `isShrinkResources = false` in `android/app/build.gradle.kts`.
+- `-Xmx512m` with `-XX:MaxMetaspaceSize=512m`: a bigger heap is not better here.
+  With 768m the Gradle JVM plus a second Kotlin JVM came to roughly 900 MB each
+  and the box killed one of them mid-build, which shows up as
+  "Gradle build daemon disappeared unexpectedly" with no compiler error. The
+  metaspace has to stay roomy because R8 and Kotlin both load a lot of classes,
+  and a small metaspace fails differently (inside the JVM, not with a kill).
+- `kotlin.incremental=false`: this is the setting that actually keeps Kotlin
+  compiling inside the Gradle process. `kotlin.compiler.execution.strategy=in-process`
+  on its own still let a separate Kotlin daemon start.
 - `org.gradle.daemon=false` and `org.gradle.parallel=false`: no idle JVM and no
   second worker competing for the same memory.
-- `kotlin.compiler.execution.strategy=in-process` with a small
-  `kotlin.daemon.jvmargs`: keeps a second Kotlin daemon from being spawned.
 - `android.enableAapt2daemon=false`: one fewer process.
 - `android.newDsl=false` and `android.builtInKotlin=false`: this project uses the
   classic Kotlin Gradle plugin setup; the new defaults break the plugins here.
 
-`org.gradle.workers.max` appears twice in the file. Harmless, the last value wins.
+R8 is off in `android/app/build.gradle.kts` (`isMinifyEnabled = false`,
+`isShrinkResources = false`) for the same reason: it is the biggest memory peak in
+a release build, and the APK is only a little larger without it. Updates keep
+working because the signing key is unchanged.
+
+With a warm Gradle cache a release build takes about two minutes on that box. A
+cold one downloads SDK platforms and dependencies first and is much more likely
+to be killed, so prefer a box that has built once already.
 
 ## Signing
 
