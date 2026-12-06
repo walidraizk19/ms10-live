@@ -106,8 +106,17 @@ class EspnApi {
   /// Standings via the server proxy (ESPN CDN endpoint upstream), one table
   /// per group. A group stage comes back as four tables, not one merged list:
   /// positions inside a group only mean something inside that group.
+  /// Brazilian and Argentine tables can also come from 365, which serves them
+  /// in Arabic. Off by default: nothing replaces the provider table until the
+  /// two have been compared row for row.
+  static const _use365 = bool.fromEnvironment('USE_365_TABLES');
+  static const _comp365 = <String, int>{'bra.1': 113, 'arg.1': 72};
+
   static Future<List<StandingGroup>> standingsGroups(String slug) async {
-    final url = '$_base/standings?slug=$slug${_sportQ(slug)}';
+    final c365 = _comp365[slug];
+    final url = (_use365 && c365 != null)
+        ? '$kServerBase/api/standings365?comp=$c365'
+        : '$_base/standings?slug=$slug${_sportQ(slug)}';
     final res = await http
         .get(Uri.parse(url))
         .timeout(const Duration(seconds: 15));
@@ -124,10 +133,14 @@ class EspnApi {
       final name = (gm['name'] ?? '').toString();
       final entries = ((gm['standings'] as Map?)?['entries'] as List?) ?? const [];
       final rows = <StandingRow>[];
-      final useArabic = allHaveArabic([
+      // A provider may answer partly in Arabic (365 does for some Argentine
+      // clubs). Keep its Arabic name when it has one, fall back to our own name
+      // map when it does not, then decide the table's script once.
+      final names = [
         for (final e in entries)
-          ((e as Map)['team'] as Map?)?['displayName']?.toString() ?? ''
-      ]);
+          _resolveTeamName(((e as Map)['team'] as Map?)?['displayName']?.toString() ?? '')
+      ];
+      final useArabic = names.isNotEmpty && names.every(hasArabic);
       for (var i = 0; i < entries.length; i++) {
         final e = entries[i] as Map<String, dynamic>;
         final team = e['team'] as Map<String, dynamic>? ?? {};
@@ -147,7 +160,7 @@ class EspnApi {
         rows.add(StandingRow(
           pos: iv('rank') > 0 ? iv('rank') : i + 1,
           team: nm,
-          teamAr: tableTeamName(nm, useArabic: useArabic),
+          teamAr: useArabic ? names[i] : nm,
           logo: logo,
           played: iv('gamesPlayed'),
           won: iv('wins'),
@@ -334,6 +347,14 @@ String _eventCategory(String typeEn, String typeType) {
     return 'whistle';
   }
   return 'other';
+}
+
+/// The name to draw for a provider row: its own Arabic name when it has one,
+/// otherwise our Arabic name for that club, otherwise the provider's name.
+String _resolveTeamName(String name) {
+  if (hasArabic(name)) return name;
+  final ar = teamNameAr(name);
+  return hasArabic(ar) ? ar : name;
 }
 
 class EspnDetailApi {

@@ -514,8 +514,17 @@ const _teamArRaw = <String, String>{
   'racing club': 'راسينغ كلوب',
   'aldosivi': 'ألدوسيفي',
   'estudiantes de rio cuarto': 'إستوديانتس دي ريو كوارتو',
+  'gimnasia mendoza': 'خيمناسيا (ميندوزا)',
+  'union santa fe': 'أونيون (سانتا في)',
+  'riestra': 'ديبورتيفو ريسترا',
+  'central cordoba': 'سنترال كوردوبا',
 
 };
+
+/// True when the string carries at least one Arabic letter, which is how we
+/// tell a name that already reads Arabic from a provider's Latin spelling.
+bool hasArabic(String s) =>
+    s.runes.any((r) => r >= 0x0600 && r <= 0x06FF);
 
 String _squash(String s) =>
     s.replaceAll(RegExp(r"[^a-z0-9]"), '');
