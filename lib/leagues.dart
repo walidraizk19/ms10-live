@@ -518,6 +518,8 @@ const _teamArRaw = <String, String>{
   'union santa fe': 'أونيون (سانتا في)',
   'riestra': 'ديبورتيفو ريسترا',
   'central cordoba': 'سنترال كوردوبا',
+  'sarmiento junin': 'سارميينتو (خونين)',
+  'estudiantes rio cuarto': 'إستوديانتس دي ريو كوارتو',
 
 };
 

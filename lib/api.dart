@@ -106,18 +106,17 @@ class EspnApi {
   /// Standings via the server proxy (ESPN CDN endpoint upstream), one table
   /// per group. A group stage comes back as four tables, not one merged list:
   /// positions inside a group only mean something inside that group.
-  /// Brazilian and Argentine tables can also come from 365, which serves them
-  /// in Arabic. Off by default: nothing replaces the provider table until the
-  /// two have been compared row for row.
-  static const _use365 = bool.fromEnvironment('USE_365_TABLES');
+  /// Leagues whose table comes from 365, keyed to 365's competition id. The
+  /// 365 route is asked first; the provider table is used whenever that call
+  /// fails, so a table can never go blank because one source is down. No
+  /// compile-time switch: a flag that has to be passed to every build is how a
+  /// change silently misses the artifact.
   static const _comp365 = <String, int>{'bra.1': 113};
 
   static Future<List<StandingGroup>> standingsGroups(String slug) async {
     final c365 = _comp365[slug];
     Map<String, dynamic>? data;
-    if (_use365 && c365 != null) {
-      // 365 first when the flag is on, but a table must never go blank because
-      // one source is down: fall through to the provider we already ship.
+    if (c365 != null) {
       try {
         final r365 = await http
             .get(Uri.parse('$kServerBase/api/standings365?comp=$c365'))
