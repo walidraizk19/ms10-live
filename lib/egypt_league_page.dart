@@ -12,7 +12,10 @@ class EgyptLeaguePage extends StatefulWidget {
   /// QA: ?demo=egypt&cid=215 opens a single competition, which is how each one
   /// gets its own screenshot.
   final String onlyCid;
-  const EgyptLeaguePage({super.key, this.onlyCid = ''});
+  /// The competition's own name, so the app bar never names a different cup
+  /// from the one that was opened. Falls back to the loaded competition.
+  final String title;
+  const EgyptLeaguePage({super.key, this.onlyCid = '', this.title = ''});
   @override
   State<EgyptLeaguePage> createState() => _EgyptLeaguePageState();
 }
@@ -44,9 +47,20 @@ class _EgyptLeaguePageState extends State<EgyptLeaguePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('الدوري المصري')),
+      appBar: AppBar(title: Text(_title)),
       body: _body(),
     );
+  }
+
+  String get _title {
+    if (widget.title.isNotEmpty) return widget.title;
+    final cs = _comps;
+    if (cs != null && widget.onlyCid.isNotEmpty) {
+      for (final c in cs) {
+        if (c.cid == widget.onlyCid) return c.title;
+      }
+    }
+    return 'البطولات المصرية';
   }
 
   Widget _body() {

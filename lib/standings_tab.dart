@@ -130,7 +130,7 @@ class _EgyTile extends StatelessWidget {
     return InkWell(
       borderRadius: BorderRadius.circular(16),
       onTap: () => Navigator.of(context).push(MaterialPageRoute(
-          builder: (_) => EgyptLeaguePage(onlyCid: comp.cid))),
+          builder: (_) => EgyptLeaguePage(onlyCid: comp.cid, title: comp.title))),
       child: Container(
         decoration: BoxDecoration(
           color: Ms10Colors.card,
