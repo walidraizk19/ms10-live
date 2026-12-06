@@ -116,6 +116,7 @@ class EspnApi {
   static Future<List<StandingGroup>> standingsGroups(String slug) async {
     final c365 = _comp365[slug];
     Map<String, dynamic>? data;
+    var from365 = false;
     if (c365 != null) {
       try {
         final r365 = await http
@@ -123,6 +124,7 @@ class EspnApi {
             .timeout(const Duration(seconds: 15));
         if (r365.statusCode == 200) {
           data = json.decode(r365.body) as Map<String, dynamic>;
+          from365 = true;
         }
       } catch (_) {
         data = null;
@@ -173,7 +175,10 @@ class EspnApi {
         rows.add(StandingRow(
           pos: iv('rank') > 0 ? iv('rank') : i + 1,
           team: nm,
-          teamAr: useArabic ? names[i] : nm,
+          // One source of truth per league: when the table came from 365 the
+          // route's own name wins, because a stale entry in our local table
+          // must never silently override a name fixed on the server.
+          teamAr: from365 ? nm : (useArabic ? names[i] : nm),
           logo: logo,
           played: iv('gamesPlayed'),
           won: iv('wins'),

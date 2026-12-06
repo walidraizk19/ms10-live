@@ -501,7 +501,7 @@ const _teamArRaw = <String, String>{
   'central cordoba (santiago del estero)': 'سنترال كوردوبا',
   'rosario central': 'روزاريو سنترال',
   'argentinos juniors': 'أرخنتينوس جونيورز',
-  'gimnasia la plata': 'خيمناسيا لا بلاتا',
+  'gimnasia la plata': 'خيمناسيا دي لا بلاتا',
   'river plate': 'ريفر بليت',
   'barracas central': 'باراكاس سنترال',
   'belgrano (cordoba)': 'بيلغرانو (كوردوبا)',
