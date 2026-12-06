@@ -1265,6 +1265,31 @@ class EgyCompetition {
   });
 }
 
+class EgyPlayer {
+  final String id, name, jersey, pos, photo;
+  final int age;
+  const EgyPlayer({
+    required this.id,
+    required this.name,
+    required this.jersey,
+    required this.pos,
+    required this.photo,
+    required this.age,
+  });
+}
+
+class EgySquadGroup {
+  final String title;
+  final List<EgyPlayer> players;
+  const EgySquadGroup({required this.title, required this.players});
+}
+
+class EgySquad {
+  final List<EgySquadGroup> groups;
+  final int total;
+  const EgySquad({required this.groups, required this.total});
+}
+
 class ClubBio {
   /// The article's own title. Empty when the source has none (the caller then
   /// shows the club's name instead).
@@ -1317,6 +1342,39 @@ class EgyptApi {
       ));
     }
     return out;
+  }
+
+  /// An Egyptian club's squad. Photos are 365's own, served through our photo
+  /// route; a player 365 has no picture for 404s and the app draws a circle.
+  static Future<EgySquad> squad(String clubName) async {
+    final res = await http
+        .get(Uri.parse(
+            '$kServerBase/api/egy/squad?name=${Uri.encodeQueryComponent(clubName)}'))
+        .timeout(const Duration(seconds: 30));
+    if (res.statusCode != 200) {
+      throw ApiException('egySquad: HTTP ${res.statusCode}');
+    }
+    final data = json.decode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+    final groups = <EgySquadGroup>[];
+    for (final g in (data['groups'] as List? ?? const [])) {
+      final m = g as Map<String, dynamic>;
+      final players = <EgyPlayer>[];
+      for (final p in (m['players'] as List? ?? const [])) {
+        final pl = p as Map<String, dynamic>;
+        players.add(EgyPlayer(
+          id: (pl['id'] ?? '').toString(),
+          name: (pl['name'] ?? '').toString(),
+          jersey: (pl['jersey'] ?? '').toString(),
+          pos: (pl['pos'] ?? '').toString(),
+          photo: (pl['photo'] ?? '').toString(),
+          age: (pl['age'] as num?)?.toInt() ?? 0,
+        ));
+      }
+      groups.add(EgySquadGroup(
+          title: (m['title'] ?? '').toString(), players: players));
+    }
+    return EgySquad(
+        groups: groups, total: (data['total'] as num?)?.toInt() ?? 0);
   }
 
   /// koraplus team logos go through our image proxy, never hotlinked.

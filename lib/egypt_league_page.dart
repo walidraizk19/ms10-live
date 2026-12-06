@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'egypt_squad_page.dart';
 import 'theme.dart';
 
 /// The Egyptian league and its competitions, from koraplus through our server.
@@ -225,11 +226,15 @@ class _EgyptLeaguePageState extends State<EgyptLeaguePage> {
               errorBuilder: (_, __, ___) => const SizedBox.shrink()),
     );
     final label = Expanded(
-      child: Text(name,
+      child: GestureDetector(
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => EgyptSquadPage(clubName: name))),
+        child: Text(name,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           textAlign: right ? TextAlign.right : TextAlign.left,
           style: const TextStyle(fontSize: 13)),
+      ),
     );
     return Row(
       children: right

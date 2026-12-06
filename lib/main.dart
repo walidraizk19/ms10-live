@@ -10,6 +10,7 @@ import 'sound_settings.dart';
 import 'search_page.dart';
 import 'club_page.dart';
 import 'egypt_league_page.dart';
+import 'egypt_squad_page.dart';
 import 'onboarding.dart';
 import 'detail.dart';
 import 'basketball_detail.dart';
@@ -107,6 +108,14 @@ class _HomeShellState extends State<HomeShell> {
               builder: (_) =>
                   MatchDetailPage(initialTab: tabIdx, match: dm)));
         }
+      });
+    }
+    if (Uri.base.queryParameters['demo'] == 'squad') {
+      final nm = Uri.base.queryParameters['name'] ?? 'الأهلي';
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => EgyptSquadPage(clubName: nm)));
       });
     }
     if (Uri.base.queryParameters['demo'] == 'egypt') {
