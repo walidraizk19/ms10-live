@@ -14,7 +14,12 @@ import 'widgets.dart';
 class MatchDetailPage extends StatefulWidget {
   final FootyMatch match;
   final int? initialTab;
-  const MatchDetailPage({super.key, required this.match, this.initialTab});
+  final int initialLineup; // QA only: 0 = home, 1 = away
+  const MatchDetailPage(
+      {super.key,
+      required this.match,
+      this.initialTab,
+      this.initialLineup = 0});
 
   @override
   State<MatchDetailPage> createState() => _MatchDetailPageState();
@@ -41,6 +46,7 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
   @override
   void initState() {
     super.initState();
+    _lineupTeam = widget.initialLineup == 1 ? 1 : 0;
     _load();
     _loadTable();
     _loadSeason();
@@ -822,8 +828,8 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Row(children: [
-                playerPhoto(_photos[p.name] ?? p.photo, p.name, 15,
-                    ring: false),
+                playerPortrait(_photos[p.name] ?? p.photo, p.name, 26,
+                    h: 30, radius: 7),
                 const SizedBox(width: 8),
                 Expanded(
                     child: Text(p.name,
@@ -1602,9 +1608,9 @@ class LineupPitch extends StatelessWidget {
           for (var pi = 0; pi < row.length; pi++) {
             final x = w * ((pi + 1) / (row.length + 1));
             chips.add(Positioned(
-              left: x - 34,
+              left: x - 38,
               top: y - 30,
-              width: 68,
+              width: 76,
               child: _playerChip(row[pi]),
             ));
           }
@@ -1620,74 +1626,143 @@ class LineupPitch extends StatelessWidget {
     );
   }
 
-  /// Rows from GK (index 0) to attack, distributing starters by formation.
+  /// Rows from GK (index 0) to attack. The provider's own role label decides
+  /// which line a starter belongs to (AM-L / LM / CD-R ...), because
+  /// formationPlace numbers the slots, they are not laid out row by row - the
+  /// 4-2-3-1 chunking below put a centre back in the striker's row. Formation
+  /// counts are only the fallback for a fixture whose roles say nothing.
   List<List<LineupPlayer>> _rows() {
+    if (players.isEmpty) return const [];
+    final byKind = <int, List<LineupPlayer>>{};
+    for (final p in players) {
+      byKind.putIfAbsent(_kindOf(p.position), () => []).add(p);
+    }
+    final gk = byKind[0] ?? const <LineupPlayer>[];
+    final roleRows = [1, 2, 3, 4]
+        .map((k) => byKind[k] ?? const <LineupPlayer>[])
+        .where((r) => r.isNotEmpty)
+        .map(_sortRow)
+        .toList();
+    final counted = roleRows.fold<int>(0, (a, r) => a + r.length);
+    if (gk.length == 1 && counted == players.length - 1) {
+      return [[gk.first], ...roleRows];
+    }
+
+    // Fallback: the formation string, in the provider's own row order.
     var parts = formation
         .split('-')
         .map((e) => int.tryParse(e.trim()) ?? 0)
         .where((e) => e > 0)
         .toList();
-    if (parts.isEmpty && players.isNotEmpty) {
-      // fall back to position letters: G / D / M / F
+    if (parts.isEmpty) {
       int countOf(String prefix) => players
           .where((p) => p.position.toUpperCase().startsWith(prefix))
           .length;
       final d = countOf('D'), m_ = countOf('M'), f = countOf('F');
       parts = [d, m_, f].where((e) => e > 0).toList();
     }
-    if (players.isEmpty) return const [];
-    final rows = <List<LineupPlayer>>[];
-    var idx = 0;
-    if (players.isNotEmpty) {
-      rows.add([players.first]); // GK
-      idx = 1;
-    }
+    final rows = <List<LineupPlayer>>[
+      [players.first]
+    ];
+    var idx = 1;
     for (final n in parts) {
       if (idx >= players.length) break;
       final take = math.min(n, players.length - idx);
-      rows.add(players.sublist(idx, idx + take));
+      rows.add(_sortRow(players.sublist(idx, idx + take)));
       idx += take;
     }
-    if (idx < players.length) rows.add(players.sublist(idx));
+    if (idx < players.length) rows.add(_sortRow(players.sublist(idx)));
     return rows;
   }
 
+  /// 0 keeper, 1 defence, 2 midfield, 3 attacking midfield, 4 forward.
+  static int _kindOf(String role) {
+    final r = role.toUpperCase().trim();
+    if (r.startsWith('G')) return 0;
+    if (r.startsWith('AM')) return 3;
+    if (r == 'F' || r == 'CF' || r.startsWith('ST') || r.startsWith('FW')) return 4;
+    if (r.startsWith('CD') ||
+        r == 'D' ||
+        r == 'SW' ||
+        r == 'LB' ||
+        r == 'RB' ||
+        r == 'LWB' ||
+        r == 'RWB') {
+      return 1;
+    }
+    if (r.contains('M')) return 2;
+    return 2;
+  }
+
+  /// Left to right by the role label, keeping the provider's order otherwise.
+  static List<LineupPlayer> _sortRow(List<LineupPlayer> row) {
+    final keyed = <MapEntry<int, LineupPlayer>>[
+      for (var j = 0; j < row.length; j++) MapEntry(j, row[j])
+    ];
+    keyed.sort((a, b) {
+      final c = _sideOf(a.value.position).compareTo(_sideOf(b.value.position));
+      return c != 0 ? c : a.key.compareTo(b.key);
+    });
+    return keyed.map((e) => e.value).toList();
+  }
+
+  /// 0 = left, 1 = centre or unknown, 2 = right, from the role label.
+  static double _sideOf(String role) {
+    final r = role.toUpperCase();
+    if (r.endsWith('-L') || r == 'LB' || r == 'LW' || r == 'LWB') return 0;
+    // A centre back on the right sits inside the right back, not outside him.
+    if (r == 'CD-R' || r == 'CB-R') return 1.4;
+    if (r == 'CD-L' || r == 'CB-L') return 0.6;
+    if (r.endsWith('-R') || r == 'RB' || r == 'RW' || r == 'RWB') return 2;
+    return 1;
+  }
+
   Widget _playerChip(LineupPlayer p) {
-    final short = p.name.split(' ').length > 1
-        ? '${p.name.split(' ').first.characters.first}. ${p.name.split(' ').last}'
+    final parts = p.name.trim().split(RegExp(r'\s+'));
+    final short = parts.length > 1
+        ? '${parts.first.characters.first}. ${parts.last}'
         : p.name;
+    final url = photos[p.name] ?? p.photo;
+    // Walid: the marker is the player's own photo, not a face inside a circle.
     return Column(mainAxisSize: MainAxisSize.min, children: [
-      Stack(children: [
+      Stack(clipBehavior: Clip.none, children: [
         Container(
-          decoration: const BoxDecoration(shape: BoxShape.circle, boxShadow: [
-            BoxShadow(color: Colors.black54, blurRadius: 4)
-          ]),
-          child: playerPhoto(photos[p.name] ?? p.photo, p.name, 17),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(9),
+            boxShadow: const [
+              BoxShadow(
+                  color: Color(0x99000000),
+                  blurRadius: 5,
+                  offset: Offset(0, 1)),
+            ],
+          ),
+          child: playerPortrait(url, p.name, 34, h: 38, radius: 9),
         ),
+        // The shirt number stays, but small and out of the way of the face.
         if (p.number.isNotEmpty)
           Positioned(
-            left: 0,
-            bottom: 0,
+            left: -4,
+            top: -4,
             child: Container(
-              padding: const EdgeInsets.all(3),
+              padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
               decoration: BoxDecoration(
-                color: Ms10Colors.bg,
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white, width: 1),
+                color: const Color(0xC4000000),
+                borderRadius: BorderRadius.circular(5),
+                border: Border.all(color: const Color(0x55FFFFFF), width: 0.8),
               ),
               child: Text(p.number,
                   style: const TextStyle(
                       color: Colors.white,
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w700,
                       fontSize: 8)),
             ),
           ),
       ]),
-      const SizedBox(height: 2),
+      const SizedBox(height: 3),
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
         decoration: BoxDecoration(
-          color: Colors.black54,
+          color: const Color(0x8A000000),
           borderRadius: BorderRadius.circular(6),
         ),
         child: Text(short,
@@ -2029,6 +2104,41 @@ class EventsTimeline extends StatelessWidget {
 }
 
 // Photo with gradient ring + monogram fallback (no broken images).
+/// A player's photo as the provider serves it: the portrait itself, cut to a
+/// rounded rectangle - never a face inside a circle. With no photo it shows a
+/// neutral silhouette, which does not pretend to be a photo.
+Widget playerPortrait(String url, String name, double w,
+    {double? h, double radius = 8}) {
+  final height = h ?? w * 1.15;
+  final target = proxiedImageUrl(url);
+  Widget placeholder() => Container(
+        width: w,
+        height: height,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: const Color(0x4D000000),
+          borderRadius: BorderRadius.circular(radius),
+          border: Border.all(color: const Color(0x33FFFFFF)),
+        ),
+        child: Icon(Icons.person_outline,
+            size: w * 0.6, color: const Color(0x99FFFFFF)),
+      );
+  if (target.isEmpty) return placeholder();
+  return SizedBox(
+    width: w,
+    height: height,
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: Image.network(target,
+          width: w,
+          height: height,
+          fit: BoxFit.cover,
+          alignment: Alignment.topCenter,
+          errorBuilder: (_, __, ___) => placeholder()),
+    ),
+  );
+}
+
 Widget playerPhoto(String url, String name, double r, {bool ring = true}) {
   url = proxiedImageUrl(url);
   final words = name.trim().split(RegExp(r'\s+'));

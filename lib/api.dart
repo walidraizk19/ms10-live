@@ -629,16 +629,40 @@ class EspnDetailApi {
             position: ((pm['position'] as Map?)?['abbreviation'] ?? '').toString(),
             number: (pm['jersey'] ?? '').toString(),
             starter: pm['starter'] == true,
+            // The server re-serialises ESPN's JSON, so formationPlace can
+            // arrive as a string ("1") or a number (1). Casting it as num is
+            // what took the whole summary down; parse either form.
+            place: int.tryParse('${pm['formationPlace'] ?? ''}'.trim()) ?? 0,
             photo: athleteId.isEmpty
                 ? ''
                 : 'https://a.espncdn.com/i/headshots/soccer/players/full/$athleteId.png',
           ));
         }
       }
-      out.sort((a, b) {
-        if (a.starter != b.starter) return a.starter ? -1 : 1;
-        return a.number.compareTo(b.number);
+      // Starters go out in the provider's own pitch order (formationPlace),
+      // never by shirt number: sorting by number is what scrambled the XI.
+      // When a fixture carries no formationPlace the provider's own row order
+      // is kept as-is; the shirt number is only ever a bench sort.
+      final indexed = <MapEntry<int, LineupPlayer>>[
+        for (var i = 0; i < out.length; i++) MapEntry(i, out[i])
+      ];
+      indexed.sort((a, b) {
+        final pa = a.value, pb = b.value;
+        if (pa.starter != pb.starter) return pa.starter ? -1 : 1;
+        if (pa.starter) {
+          final aHas = pa.place > 0, bHas = pb.place > 0;
+          if (aHas && bHas && pa.place != pb.place) {
+            return pa.place.compareTo(pb.place);
+          }
+          if (aHas != bHas) return aHas ? -1 : 1;
+          return a.key.compareTo(b.key); // provider row order, never the shirt
+        }
+        final c = pa.number.compareTo(pb.number);
+        return c != 0 ? c : a.key.compareTo(b.key);
       });
+      out
+        ..clear()
+        ..addAll(indexed.map((e) => e.value));
       return out;
     }
 

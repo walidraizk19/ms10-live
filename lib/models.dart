@@ -183,10 +183,14 @@ class H2HGame {
 
 class LineupPlayer {
   final String name;
-  final String position;
+  final String position; // the provider's own role label: G, RB, CD-L, AM-R ...
   final String number;
   final bool starter;
   final String photo; // headshot URL, '' = monogram fallback
+
+  /// The provider's pitch slot for this starter (1 = keeper, then out to 11).
+  /// 0 when the fixture does not carry one.
+  final int place;
 
   const LineupPlayer({
     required this.name,
@@ -194,6 +198,7 @@ class LineupPlayer {
     required this.number,
     required this.starter,
     this.photo = '',
+    this.place = 0,
   });
 }
 

@@ -82,6 +82,7 @@ class _HomeShellState extends State<HomeShell> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         final tabIdx = int.tryParse(qp['tab'] ?? '');
+        final lineupIdx = int.tryParse(qp['lteam'] ?? '') ?? 0;
         final dm = FootyMatch(
               id: qp['event'] ?? '401879222',
               homeId: qp['hid'] ?? '',
@@ -106,8 +107,10 @@ class _HomeShellState extends State<HomeShell> {
                   match: dm, initialTab: tabIdx)));
         } else {
           Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) =>
-                  MatchDetailPage(initialTab: tabIdx, match: dm)));
+              builder: (_) => MatchDetailPage(
+                  initialTab: tabIdx,
+                  initialLineup: lineupIdx,
+                  match: dm)));
         }
       });
     }
