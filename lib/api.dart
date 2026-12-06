@@ -111,7 +111,7 @@ class EspnApi {
   /// fails, so a table can never go blank because one source is down. No
   /// compile-time switch: a flag that has to be passed to every build is how a
   /// change silently misses the artifact.
-  static const _comp365 = <String, int>{'bra.1': 113};
+  static const _comp365 = <String, int>{'bra.1': 113, 'arg.1': 72};
 
   static Future<List<StandingGroup>> standingsGroups(String slug) async {
     final c365 = _comp365[slug];
