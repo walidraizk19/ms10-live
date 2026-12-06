@@ -102,9 +102,11 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
     ]);
     if (!mounted) return;
     setState(() => _photos = {...results[0], ...results[1]});
-    // Football photos come from 365 only, and ESPN's lineup names do not always
-    // match 365's, so join on the shirt number within the same side first and
-    // fall back to the normalised name. This is what puts faces on the pitch.
+    // Football photos come from 365 only. A photo is attached only when the
+    // name itself matches (full name, or a surname that is unique on that
+    // side): 365 and ESPN sometimes list different players for the same
+    // fixture, and a face under someone else's name is worse than no face, so
+    // there is no shirt-number shortcut here. No match means the monogram.
     try {
       final players =
           await S365Api.squad(m.home, m.away, m.startUtc.toIso8601String());
@@ -112,15 +114,23 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
         final add = <String, String>{};
         final sides = {'home': d.homeLineup, 'away': d.awayLineup};
         for (final e in sides.entries) {
-          final byNumber = <String, String>{};
           final byName = <String, String>{};
+          final bySurname = <String, List<String>>{};
           for (final p in players) {
             if (p.side != e.key || p.photo.isEmpty) continue;
-            if (p.number.isNotEmpty) byNumber[p.number] = p.photo;
-            byName[_normPlayer(p.name)] = p.photo;
+            final n = _normPlayer(p.name);
+            if (n.isEmpty) continue;
+            byName[n] = p.photo;
+            bySurname.putIfAbsent(n.split(' ').last, () => []).add(p.photo);
           }
           for (final p in e.value) {
-            final url = byNumber[p.number] ?? byName[_normPlayer(p.name)];
+            final n = _normPlayer(p.name);
+            if (n.isEmpty) continue;
+            var url = byName[n];
+            if (url == null) {
+              final same = bySurname[n.split(' ').last];
+              if (same != null && same.length == 1) url = same.first;
+            }
             if (url != null && url.isNotEmpty) add[p.name] = url;
           }
         }
@@ -1543,8 +1553,23 @@ class _SectionTitle extends StatelessWidget {
 /// Player names come from two feeds, so compare them without punctuation,
 /// accents or case before deciding they are different people.
 String _normPlayer(String s) {
+  // Accents differ between the two feeds ("Rubén García" vs "Ruben García"),
+  // so fold them before comparing. Nothing else is changed: a name either
+  // matches or the player gets a monogram.
+  const fold = {
+    'á': 'a', 'à': 'a', 'â': 'a', 'ä': 'a', 'ã': 'a', 'å': 'a',
+    'é': 'e', 'è': 'e', 'ê': 'e', 'ë': 'e',
+    'í': 'i', 'ì': 'i', 'î': 'i', 'ï': 'i',
+    'ó': 'o', 'ò': 'o', 'ô': 'o', 'ö': 'o', 'õ': 'o', 'ø': 'o',
+    'ú': 'u', 'ù': 'u', 'û': 'u', 'ü': 'u',
+    'ñ': 'n', 'ç': 'c', 'ý': 'y', 'ÿ': 'y', 'æ': 'ae', 'œ': 'oe', 'ß': 'ss'
+  };
+  final buf = StringBuffer();
+  for (final ch in s.toLowerCase().split('')) {
+    buf.write(fold[ch] ?? ch);
+  }
   final cleaned =
-      s.toLowerCase().replaceAll(RegExp(r"[^a-z0-9\u0600-\u06FF ]"), ' ');
+      buf.toString().replaceAll(RegExp(r"[^a-z0-9\u0600-\u06FF ]"), ' ');
   return cleaned
       .split(RegExp(r'\s+'))
       .where((w) => w.isNotEmpty)
