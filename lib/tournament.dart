@@ -271,6 +271,20 @@ class _TournamentStandingsState extends State<TournamentStandings>
     final t = raw.contains(' - ') ? raw.split(' - ').last.trim() : raw.trim();
     final m = RegExp(r'^Group\s+([A-Za-z0-9]+)$').firstMatch(t);
     if (m != null) return 'المجموعة ${m.group(1)}';
+    // Provider section labels that are not "Group X": MLS splits its table
+    // into conferences, so an Arabic app must not print them in English.
+    const known = <String, String>{
+      'eastern conference': 'المؤتمر الشرقي',
+      'western conference': 'المؤتمر الغربي',
+      'regular season': 'الدوري المنتظم',
+      'championship round': 'دور البطولة',
+      'relegation round': 'دور الهبوط',
+      'final series': 'السلسلة النهائية',
+      'playoffs': 'الملحق',
+      'group stage': 'دور المجموعات',
+    };
+    final hit = known[t.toLowerCase()];
+    if (hit != null) return hit;
     return t.isEmpty ? 'الترتيب' : t;
   }
 
