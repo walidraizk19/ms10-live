@@ -122,6 +122,21 @@ class _ClubSquadPageState extends State<ClubSquadPage> {
           border: Border.all(color: Ms10Colors.border),
         ),
         child: Row(children: [
+          // The face comes from 365, through our own photo route. A player 365
+          // has no photo for keeps the neutral circle with his initial - never
+          // someone else's face.
+          SizedBox(
+            width: 34,
+            height: 34,
+            child: ClipOval(
+              child: p.photo.isEmpty
+                  ? _monogram(p.name)
+                  : Image.network(p.photo,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => _monogram(p.name)),
+            ),
+          ),
+          const SizedBox(width: 8),
           SizedBox(
             width: 34,
             child: Text(p.jersey,
@@ -147,6 +162,18 @@ class _ClubSquadPageState extends State<ClubSquadPage> {
                 style:
                     const TextStyle(color: Ms10Colors.textFaint, fontSize: 11)),
         ]),
+      );
+
+  Widget _monogram(String name) => Container(
+        color: Ms10Colors.surface,
+        alignment: Alignment.center,
+        child: Text(
+          name.isEmpty ? '?' : name.substring(0, 1).toUpperCase(),
+          style: const TextStyle(
+              color: Ms10Colors.textMuted,
+              fontSize: 14,
+              fontWeight: FontWeight.bold),
+        ),
       );
 
   Widget _note(String t) => Padding(

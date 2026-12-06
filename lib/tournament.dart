@@ -36,7 +36,12 @@ class _TournamentPageState extends State<TournamentPage> {
           ],
         ),
       ),
-      body: Column(
+      // The Club World Cup has not started: the page is the crest in the title
+      // bar and one honest line, with no day pager and no tabs pointing at
+      // fixtures that do not exist yet. Take this out when it kicks off.
+      body: l.slug == 'fifa.cwc'
+          ? const Center(child: EmptyView(text: 'لسه البطولة مبدأتش'))
+          : Column(
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
@@ -192,6 +197,12 @@ class _TournamentMatchesState extends State<TournamentMatches>
   }
 
   Widget _list(List<FootyMatch>? ms) {
+    // The Club World Cup opens empty with this line and nothing else, even
+    // though the source still carries the old edition's fixtures. Take this
+    // out when the next edition actually kicks off.
+    if (widget.league.slug == 'fifa.cwc') {
+      return const Center(child: EmptyView(text: 'لسه البطولة مبدأتش'));
+    }
     if (_failed) return ErrorView(message: 'load', onRetry: _load);
     if (ms == null) return const LoadingView();
     if (ms.isEmpty) {

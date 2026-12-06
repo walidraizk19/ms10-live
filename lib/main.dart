@@ -231,6 +231,16 @@ class _HomeShellState extends State<HomeShell> {
                 )));
       });
     }
+    if (Uri.base.queryParameters['demo'] == 'tournament') {
+      final qp = Uri.base.queryParameters;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final def = leagueDef(qp['slug'] ?? 'fifa.cwc');
+        if (def == null) return;
+        Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => TournamentPage(league: def)));
+      });
+    }
     if (Uri.base.queryParameters['demo'] == 'clubsquad' ||
         Uri.base.queryParameters['demo'] == 'clubnews') {
       final qp = Uri.base.queryParameters;

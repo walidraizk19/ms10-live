@@ -1306,7 +1306,12 @@ class ClubPlayer {
   final String name;
   final String jersey;
   final String nat;
-  const ClubPlayer({required this.name, this.jersey = '', this.nat = ''});
+  final String photo;
+  const ClubPlayer(
+      {required this.name,
+      this.jersey = '',
+      this.nat = '',
+      this.photo = ''});
 }
 
 class ClubSquadGroup {
@@ -1925,6 +1930,7 @@ class ClubApi {
           name: (q['name'] ?? '').toString(),
           jersey: (q['jersey'] ?? '').toString(),
           nat: (q['nat'] ?? '').toString(),
+          photo: (q['photo'] ?? '').toString(),
         ));
       }
       if (players.isNotEmpty) {
