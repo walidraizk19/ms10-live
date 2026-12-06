@@ -7,7 +7,10 @@ import 'theme.dart';
 /// One section per competition: its own logo, its real name (with koraplus's
 /// label underneath when the sponsor name differs), and its fixtures.
 class EgyptLeaguePage extends StatefulWidget {
-  const EgyptLeaguePage({super.key});
+  /// QA: ?demo=egypt&cid=215 opens a single competition, which is how each one
+  /// gets its own screenshot.
+  final String onlyCid;
+  const EgyptLeaguePage({super.key, this.onlyCid = ''});
   @override
   State<EgyptLeaguePage> createState() => _EgyptLeaguePageState();
 }
@@ -55,10 +58,13 @@ class _EgyptLeaguePageState extends State<EgyptLeaguePage> {
         ]),
       );
     }
-    final comps = _comps;
+    var comps = _comps;
     if (comps == null) {
       return const Center(
           child: CircularProgressIndicator(color: Ms10Colors.cyan));
+    }
+    if (widget.onlyCid.isNotEmpty) {
+      comps = comps.where((c) => c.cid == widget.onlyCid).toList();
     }
     if (comps.isEmpty) {
       return const Center(
@@ -76,6 +82,17 @@ class _EgyptLeaguePageState extends State<EgyptLeaguePage> {
     );
   }
 
+  /// Upcoming fixtures first (soonest first), then the results (latest first),
+  /// so the page opens on what is about to happen rather than on old rounds.
+  static List<EgyFixture> _ordered(List<EgyFixture> fixtures) {
+    final cutoff = DateTime.now().subtract(const Duration(hours: 3));
+    final up = fixtures.where((f) => !f.date.isBefore(cutoff)).toList()
+      ..sort((a, b) => a.date.compareTo(b.date));
+    final done = fixtures.where((f) => f.date.isBefore(cutoff)).toList()
+      ..sort((a, b) => b.date.compareTo(a.date));
+    return [...up, ...done];
+  }
+
   List<Widget> _section(EgyCompetition c) {
     final out = <Widget>[_header(c)];
     if (c.fixtures.isEmpty) {
@@ -87,7 +104,7 @@ class _EgyptLeaguePageState extends State<EgyptLeaguePage> {
       return out;
     }
     String? lastDay;
-    for (final f in c.fixtures) {
+    for (final f in _ordered(c.fixtures)) {
       final day = _dayLabel(f.date);
       if (day != lastDay) {
         out.add(Padding(

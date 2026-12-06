@@ -112,8 +112,9 @@ class _HomeShellState extends State<HomeShell> {
     if (Uri.base.queryParameters['demo'] == 'egypt') {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const EgyptLeaguePage()));
+        Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => EgyptLeaguePage(
+                onlyCid: Uri.base.queryParameters['cid'] ?? '')));
       });
     }
     if (Uri.base.queryParameters['demo'] == 'club') {
