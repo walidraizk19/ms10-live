@@ -124,6 +124,10 @@ class EspnApi {
       final name = (gm['name'] ?? '').toString();
       final entries = ((gm['standings'] as Map?)?['entries'] as List?) ?? const [];
       final rows = <StandingRow>[];
+      final useArabic = allHaveArabic([
+        for (final e in entries)
+          ((e as Map)['team'] as Map?)?['displayName']?.toString() ?? ''
+      ]);
       for (var i = 0; i < entries.length; i++) {
         final e = entries[i] as Map<String, dynamic>;
         final team = e['team'] as Map<String, dynamic>? ?? {};
@@ -143,7 +147,7 @@ class EspnApi {
         rows.add(StandingRow(
           pos: iv('rank') > 0 ? iv('rank') : i + 1,
           team: nm,
-          teamAr: teamNameAr(nm),
+          teamAr: tableTeamName(nm, useArabic: useArabic),
           logo: logo,
           played: iv('gamesPlayed'),
           won: iv('wins'),
@@ -344,7 +348,7 @@ class EspnDetailApi {
       throw ApiException('teams $slug: HTTP ${res.statusCode}');
     }
     final data = json.decode(res.body) as Map<String, dynamic>;
-    final out = <TeamPick>[];
+    var out = <TeamPick>[];
     void walk(dynamic o) {
       if (o is Map) {
         final t = o['team'];
@@ -375,6 +379,17 @@ class EspnDetailApi {
     walk(data);
     final seen = <String>{};
     out.retainWhere((t) => seen.add(t.id));
+    if (!allHaveArabic(out.map((t) => t.name))) {
+      out = [
+        for (final t in out)
+          TeamPick(
+              id: t.id,
+              name: t.name,
+              nameAr: t.name,
+              logo: t.logo,
+              leagueSlug: t.leagueSlug)
+      ];
+    }
     out.sort((a, b) => a.nameAr.compareTo(b.nameAr));
     return out;
   }

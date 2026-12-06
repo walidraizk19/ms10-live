@@ -113,11 +113,17 @@ String espnSportOf(String appSport) => sportById(appSport).espnSport;
 
 String _norm(String s) {
   var t = s.toLowerCase();
-  const from = 'áàâäãéèêëíìîïóòôöõúùûüçñ';
-  const to = 'aaaaaeeeeeiiiiooooouuuucn';
+  // Folded accents. The two strings are index-aligned one letter to one
+  // letter: the previous table drifted by one from the 'i' group onward, so
+  // Vitória, León and Çorum never matched their Arabic names.
+  const from = 'áàâäãåéèêëíìîïóòôöõøúùûüçñýÿ';
+  const to = 'aaaaaaeeeeiiiioooooouuuucnyy';
+  assert(from.length == to.length);
   for (var i = 0; i < from.length; i++) {
     t = t.replaceAll(from[i], to[i]);
   }
+  // Combining marks, if a provider sends decomposed text.
+  t = t.replaceAll(RegExp(r'[\u0300-\u036f]'), '');
   return t.replaceAll('&', 'and').trim();
 }
 
@@ -313,20 +319,188 @@ const _teamArRaw = <String, String>{
   'al-ittihad': 'الاتحاد',
   'al ahli': 'الأهلي السعودي',
   'al-ahli': 'الأهلي السعودي',
+  // --- added for one-script tables (1.6.1) ---
+  'deportivo': 'ديبورتيفو',
+  'malaga': 'ملقا',
+  'racing santander': 'راسينغ سانتاندير',
+  'frosinone': 'فروزينوني',
+  'internazionale': 'إنتر ميلان',
+  'monza': 'مونزا',
+  'venezia': 'فينيسيا',
+  'fc cologne': 'كولن',
+  'hamburg sv': 'هامبورغ',
+  'mainz': 'ماينز',
+  'sc paderborn 07': 'بادربورن',
+  'sv elversberg': 'إلفرسبيرغ',
+  'schalke 04': 'شالكه',
+  'aj auxerre': 'أوكسير',
+  'le havre ac': 'لوهافر',
+  'le mans': 'لومان',
+  'stade rennais': 'رين',
+  'troyes': 'تروا',
+  'academico de viseu': 'أكاديميكو دي فيزيو',
+  'alverca': 'ألفيركا',
+  'arouca': 'أروكا',
+  'braga': 'براغا',
+  'c.d. nacional': 'ناسيونال',
+  'casa pia': 'كازا بيا',
+  'estoril': 'إستوريل',
+  'estrela': 'إستريلا',
+  'fc famalicao': 'فاماليكاو',
+  'gil vicente': 'غيل فيسنتي',
+  'maritimo': 'ماريتيمو',
+  'moreirense': 'موريرينسي',
+  'rio ave': 'ريو أفي',
+  'santa clara': 'سانتا كلارا',
+  'vitoria de guimaraes': 'فيتوريا غيماريش',
+  'ado den haag': 'أدو دن هاخ',
+  'az alkmaar': 'ألكمار',
+  'ajax amsterdam': 'أياكس',
+  'excelsior': 'إكسلسيور',
+  'fc groningen': 'غرونينغن',
+  'fc twente': 'تفينتي',
+  'fc utrecht': 'أوتريخت',
+  'feyenoord rotterdam': 'فاينورد',
+  'fortuna sittard': 'فورتونا سيتارد',
+  'go ahead eagles': 'غو أهيد إيغلز',
+  'heerenveen': 'هيرينفين',
+  'nec nijmegen': 'نيميغن',
+  'pec zwolle': 'زفوله',
+  'sc cambuur': 'كامبور',
+  'sparta rotterdam': 'سبارتا روتردام',
+  'telstar': 'تيلستار',
+  'willem ii': 'فيليم الثاني',
+  'alanyaspor': 'ألانيا سبور',
+  'amed sfk': 'آمد سبور',
+  'caykur rizespor': 'ريزه سبور',
+  'erzurum bb': 'إرزوروم سبور',
+  'eyupspor': 'أيوب سبور',
+  'gaziantep fk': 'غازي عنتاب',
+  'genclerbirligi': 'غنتشلر بيرليغي',
+  'goztepe': 'غوزتبه',
+  'istanbul basaksehir': 'باشاك شهير',
+  'kasimpasa': 'قاسم باشا',
+  'kocaelispor': 'كوجالي سبور',
+  'konyaspor': 'قونية سبور',
+  'samsunspor': 'صامسون سبور',
+  'trabzonspor': 'طرابزون سبور',
+  'corum fk': 'تشوروم سبور',
+  'abha': 'أبها',
+  'al diriyah': 'الدرعية',
+  'al ettifaq': 'الاتفاق',
+  'al faisaly': 'الفيصلي',
+  'al fateh': 'الفتح',
+  'al fayha': 'الفيحاء',
+  'al hazem': 'الحزم',
+  'al khaleej': 'الخليج',
+  'al kholood': 'الخلود',
+  'al qadsiah': 'القادسية',
+  'al riyadh': 'الرياض',
+  'al shabab': 'الشباب',
+  'al taawoun': 'التعاون',
+  'neom sc': 'نيوم',
+  'amazulu': 'أمازولو',
+  'chippa united': 'تشيبا يونايتد',
+  'durban city': 'ديربان سيتي',
+  'golden arrows': 'غولدن أروز',
+  'kaizer chiefs': 'كايزر تشيفز',
+  'kruger united': 'كروغر يونايتد',
+  'marumo gallants': 'مارومو غالانتس',
+  'milford fc': 'ميلفورد',
+  'polokwane city fc': 'بولوكواني سيتي',
+  'richards bay fc': 'ريتشاردز باي',
+  'sekhukhune united fc': 'سيكوخوني يونايتد',
+  'siwelele': 'سيويليلي',
+  'stellenbosch': 'ستيلينبوش',
+  'ts galaxy fc': 'تي إس غالاكسي',
+  'athletico-pr': 'أتلتيكو بارانينسي',
+  'athletico paranaense': 'أتلتيكو بارانينسي',
+  'atletico-mg': 'أتلتيكو مينيرو',
+  'bahia': 'باهيا',
+  'botafogo': 'بوتافوغو',
+  'chapecoense': 'شابيكوينسي',
+  'corinthians': 'كورينثيانز',
+  'coritiba': 'كوريتيبا',
+  'cruzeiro': 'كروزيرو',
+  'flamengo': 'فلامنغو',
+  'fluminense': 'فلومينينسي',
+  'gremio': 'غريميو',
+  'internacional': 'إنترناسيونال',
+  'mirassol': 'ميراسول',
+  'palmeiras': 'بالميراس',
+  'red bull bragantino': 'ريد بول براغانتينو',
+  'remo': 'ريمو',
+  'santos': 'سانتوس',
+  'sao paulo': 'ساو باولو',
+  'vasco da gama': 'فاسكو دا غاما',
+  'vitoria': 'فيتوريا',
+  'america': 'أمريكا',
+  'atlante': 'أتلانتي',
+  'atlas': 'أطلس',
+  'atletico de san luis': 'أتلتيكو سان لويس',
+  'cruz azul': 'كروز أزول',
+  'fc juarez': 'خواريز',
+  'guadalajara': 'غوادالاخارا',
+  'leon': 'ليون',
+  'monterrey': 'مونتيري',
+  'necaxa': 'نيكاكسا',
+  'pachuca': 'باتشوكا',
+  'puebla': 'بويبلا',
+  'pumas unam': 'بوماس',
+  'queretaro': 'كيريتارو',
+  'santos laguna': 'سانتوس لاغونا',
+  'tigres uanl': 'تيغريس',
+  'tijuana': 'تيخوانا',
+  'toluca': 'تولوكا',
+
 };
 
+String _squash(String s) =>
+    s.replaceAll(RegExp(r"[^a-z0-9]"), '');
+
+final Map<String, String> _teamArSquashed = () {
+  final m = <String, String>{};
+  _teamArRaw.forEach((k, v) => m.putIfAbsent(_squash(k), () => v));
+  return m;
+}();
+
+/// Arabic name for a provider club name, or the provider name itself when we
+/// genuinely have no Arabic form. Diacritics and punctuation do not change
+/// the answer.
 String teamNameAr(String englishName) {
   final key = _norm(englishName);
   final hit = _teamArRaw[key];
   if (hit != null) return hit;
-  // try without leading fc / sc / cf / as / ss / ac
   final stripped = key
       .replaceAll(RegExp(r'^(fc|sc|cf|as|ss|ac|afc|rcd|rc|ud|us|ogc|1\.)\s+'), '')
       .trim();
   final hit2 = _teamArRaw[stripped];
   if (hit2 != null) return hit2;
+  final sq = _squash(key);
+  final hit3 = _teamArSquashed[sq];
+  if (hit3 != null) return hit3;
+  final hit4 = _teamArSquashed[_squash(stripped)];
+  if (hit4 != null) return hit4;
   return englishName;
 }
+
+/// One script per table: true when every name in the list already has an
+/// Arabic form, so the whole table can be drawn in Arabic. A single club with
+/// no Arabic name keeps the table in the provider's Latin names instead of
+/// mixing the two scripts in one list.
+bool allHaveArabic(Iterable<String> englishNames) {
+  var any = false;
+  for (final n in englishNames) {
+    if (n.trim().isEmpty) continue;
+    any = true;
+    if (teamNameAr(n) == n) return false;
+  }
+  return any;
+}
+
+/// The name to draw in a table, decided once for the whole table.
+String tableTeamName(String englishName, {required bool useArabic}) =>
+    useArabic ? teamNameAr(englishName) : englishName;
 
 LeagueDef? leagueBySlug(String slug) {
   for (final l in leagues) {
