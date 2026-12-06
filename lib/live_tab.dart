@@ -105,6 +105,21 @@ class _LiveTabState extends State<LiveTab> with AutomaticKeepAliveClientMixin {
         m.awayAr == t.nameAr;
   }
 
+  /// A fixture that has not started and kicks off on today's local date.
+  /// Tomorrow's and later fixtures never belong in مباريات اليوم.
+  bool _isTodayPre(FootyMatch m) => m.isPre && _sameLocalDay(m.startUtc);
+
+  /// True when [utc] falls on today's date in the phone's own timezone.
+  static bool _sameLocalDay(DateTime utc) {
+    final k = utc.toLocal();
+    final n = DateTime.now();
+    return k.year == n.year && k.month == n.month && k.day == n.day;
+  }
+
+  /// Same rule for tennis: only today's not-yet-started matches.
+  bool _isTodayPreTennis(TennisMatch m) =>
+      m.state == 'pre' && _sameLocalDay(m.startUtc);
+
   bool _isFavorite(FootyMatch m) =>
       _favLeagues.contains(m.leagueSlug) || _isFavTeamMatch(m);
 
@@ -115,7 +130,7 @@ class _LiveTabState extends State<LiveTab> with AutomaticKeepAliveClientMixin {
           : 'مفيش مباريات لمفضلتك في القسم ده';
     }
     if (_section == 0) return 'مفيش مباريات شغالة دلوقتي';
-    if (_section == 1) return 'مفيش مباريات جاية النهاردة';
+    if (_section == 1) return 'مفيش مباريات تانية النهاردة';
     return 'مفيش مباريات خلصت النهاردة';
   }
 
@@ -133,7 +148,7 @@ class _LiveTabState extends State<LiveTab> with AutomaticKeepAliveClientMixin {
       HomeSectionBar(
         index: _section,
         liveCount: all.where((m) => m.isLive).length,
-        todayCount: all.where((m) => m.isPre).length,
+        todayCount: all.where(_isTodayPre).length,
         doneCount: all.where((m) => m.isDone).length,
         onChanged: (i) => setState(() => _section = i),
       ),
@@ -152,7 +167,7 @@ class _LiveTabState extends State<LiveTab> with AutomaticKeepAliveClientMixin {
     var shown = _section == 0
         ? ms.where((m) => m.isLive).toList()
         : _section == 1
-            ? ms.where((m) => m.isPre).toList()
+            ? ms.where(_isTodayPre).toList()
             : ms.where((m) => m.isDone).toList();
     if (_section == 2) {
       shown = shown.reversed.toList(); // latest kickoff first once it is over
@@ -244,7 +259,7 @@ class _LiveTabState extends State<LiveTab> with AutomaticKeepAliveClientMixin {
       HomeSectionBar(
         index: _section,
         liveCount: all.where((m) => m.state == 'in').length,
-        todayCount: all.where((m) => m.state == 'pre').length,
+        todayCount: all.where(_isTodayPreTennis).length,
         doneCount: all.where((m) => m.state == 'post').length,
         onChanged: (i) => setState(() => _section = i),
       ),
@@ -259,7 +274,7 @@ class _LiveTabState extends State<LiveTab> with AutomaticKeepAliveClientMixin {
     final shown = _section == 0
         ? ms.where((m) => m.state == 'in').toList()
         : _section == 1
-            ? ms.where((m) => m.state == 'pre').toList()
+            ? ms.where(_isTodayPreTennis).toList()
             : ms.where((m) => m.state == 'post').toList();
     final byTournament = <String, List<TennisMatch>>{};
     for (final m in shown) {
@@ -276,7 +291,7 @@ class _LiveTabState extends State<LiveTab> with AutomaticKeepAliveClientMixin {
           text: _section == 0
               ? 'مفيش ماتشات تنس شغالة دلوقتي'
               : _section == 1
-                  ? 'مفيش ماتشات تنس جاية النهاردة'
+                  ? 'مفيش ماتشات تنس تانية النهاردة'
                   : 'مفيش ماتشات تنس خلصت النهاردة'));
     }
     children.add(const SizedBox(height: 20));

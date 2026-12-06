@@ -2256,6 +2256,11 @@ String proxiedImageUrl(String url) {
   // TheSportsDB and koraplus send no CORS headers, so Flutter web cannot fetch
   // their bytes directly. Anything else (ESPN, 365 through our own route) is
   // either CORS-open or already proxied.
+  // A URL that already points at our own server (the Egyptian data is proxied
+  // when it is parsed) must never be wrapped a second time: /api/img refuses a
+  // nested /api/img and answers 400, which is what blanked every Egyptian crest
+  // and every koraplus player photo.
+  if (url.startsWith(kServerBase)) return url;
   if (url.contains('thesportsdb.com') || url.contains('koraplus.com')) {
     return '$kServerBase/api/img?u=${Uri.encodeComponent(url)}';
   }
