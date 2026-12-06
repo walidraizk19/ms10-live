@@ -367,9 +367,7 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
               // The summary re-anchors this every poll, so a page left open
               // keeps counting instead of freezing on the minute it opened.
               LiveClock(
-                  anchorSeconds: (_detail != null && _detail!.liveClock > 0)
-                      ? _detail!.liveClock
-                      : m.clockSeconds,
+                  match: m,
                   fallback: _liveFallback(m),
                   frozen: (_detail?.liveHalftime ?? false) || isHalfTime(m),
                   style: const TextStyle(

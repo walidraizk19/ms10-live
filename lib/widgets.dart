@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:convert';
+import 'package:http/http.dart' as http;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'theme.dart';
 import 'models.dart';
+import 'api.dart' show kServerBase;
 import 'detail.dart';
 import 'basketball_detail.dart';
 
@@ -86,22 +89,124 @@ class _LiveDotState extends State<LiveDot> with SingleTickerProviderStateMixin {
 }
 
 
-/// The in-match clock: minutes and seconds, ticking locally between polls.
-///
-/// The provider's clock is the anchor. ESPN sends elapsed seconds aligned to
-/// the whole minute; 365 sends real seconds. Between polls the seconds are
-/// counted here from the last fetched value and a new poll re-anchors it. It
-/// never rolls into the next minute on its own - the provider decides when the
-/// minute turns over - so the clock can lag the truth by under a minute but
-/// can never run ahead of it. Half-time holds it still.
+/// One 365 live reading for a fixture, shared by every clock on screen.
+class _Clock365 {
+  final int seconds; // real game time, minutes*60+seconds, as 365 reports it
+  final bool running; // 365 autoProgress: false when the clock is stopped
+  final DateTime at; // when we received it
+  const _Clock365(this.seconds, this.running, this.at);
+}
+
+class Live365Clock {
+  static final Map<String, _Clock365?> _cache = {};
+  static final Map<String, DateTime> _at = {};
+  static final Map<String, Future<_Clock365?>> _inflight = {};
+
+  static const _fold = {
+    'á': 'a', 'à': 'a', 'â': 'a', 'ã': 'a', 'ä': 'a', 'å': 'a', 'é': 'e',
+    'è': 'e', 'ê': 'e', 'ë': 'e', 'í': 'i', 'ì': 'i', 'î': 'i', 'ï': 'i',
+    'ó': 'o', 'ò': 'o', 'ô': 'o', 'õ': 'o', 'ö': 'o', 'ø': 'o', 'ú': 'u',
+    'ù': 'u', 'û': 'u', 'ü': 'u', 'ç': 'c', 'ñ': 'n', 'ş': 's', 'ğ': 'g',
+    'ı': 'i', 'ł': 'l', 'ž': 'z', 'š': 's', 'č': 'c',
+  };
+  // Club-form words that differ between providers ("AD Ceuta FC" / "Ceuta").
+  // Nothing else is dropped, so "Real Madrid" never matches "Real Madrid
+  // Castilla".
+  static const _form = {
+    'fc', 'cf', 'ad', 'cd', 'sc', 'ud', 'afc', 'sd', 'ca', 'ac', 'club',
+    'cp', 'rcd'
+  };
+
+  static String _n(String s) {
+    final b = StringBuffer();
+    for (final r in s.toLowerCase().runes) {
+      final ch = String.fromCharCode(r);
+      b.write(_fold[ch] ?? ch);
+    }
+    final words = b
+        .toString()
+        .replaceAll(RegExp(r'[^a-z0-9 ]+'), ' ')
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty && !_form.contains(w))
+        .toList();
+    return words.join(' ');
+  }
+
+  static bool _same(String a, String b) {
+    final x = _n(a), y = _n(b);
+    return x.isNotEmpty && x == y;
+  }
+
+  static int _espnMinute(String m) {
+    // "90'+3'" is minute 93: add the stoppage part.
+    final r = RegExp(r"(\d+)").allMatches(m).toList();
+    if (r.isEmpty) return -1;
+    return r.fold<int>(0, (a, x) => a + int.parse(x.group(0)!));
+  }
+
+  /// A real-seconds reading, or null when 365 has no game that resolves
+  /// cleanly to this fixture. A reading is accepted only when 365's two team
+  /// names equal ours in the same home/away order AND its minute agrees with
+  /// the minute ESPN is showing (within 3). Anything else is unresolved:
+  /// the caller shows the minute only.
+  static Future<_Clock365?> read(FootyMatch m) {
+    final key = m.id;
+    final at = _at[key];
+    if (at != null && DateTime.now().difference(at).inSeconds < 10) {
+      return Future.value(_cache[key]);
+    }
+    return _inflight[key] ??= _fetch(m).whenComplete(() {
+      _inflight.remove(key);
+    });
+  }
+
+  static Future<_Clock365?> _fetch(FootyMatch m) async {
+    _Clock365? out;
+    try {
+      final url = '$kServerBase/api/live365'
+          '?home=${Uri.encodeQueryComponent(m.home)}'
+          '&away=${Uri.encodeQueryComponent(m.away)}'
+          '&start=${Uri.encodeQueryComponent(m.startUtc.toUtc().toIso8601String())}';
+      final res =
+          await http.get(Uri.parse(url)).timeout(const Duration(seconds: 12));
+      if (res.statusCode == 200) {
+        final d = json.decode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+        final c = d['clock'];
+        if (d['ok'] == true &&
+            c is Map &&
+            _same((d['home'] ?? '').toString(), m.home) &&
+            _same((d['away'] ?? '').toString(), m.away)) {
+          final mi = ((c['minutes'] as num?) ?? -1).toInt();
+          final se = ((c['seconds'] as num?) ?? -1).toInt();
+          final em = _espnMinute(m.minute);
+          final ok = mi >= 0 && se >= 0 && se < 60 &&
+              (em < 0 || (mi - em).abs() <= 3);
+          if (ok) {
+            out = _Clock365(mi * 60 + se, c['autoProgress'] != false,
+                DateTime.now());
+          }
+        }
+      }
+    } catch (_) {}
+    _cache[m.id] = out;
+    _at[m.id] = DateTime.now();
+    return out;
+  }
+}
+
+/// The in-match clock for football. When 365 has the game and it resolves
+/// cleanly, shows 365's real mm:ss, counted forward between polls from the
+/// value 365 sent and re-synced on every poll (about every 15 s). When it does
+/// not resolve, shows the provider's minute only: no seconds, no tick, and it
+/// never switches to an estimate. Half-time holds still.
 class LiveClock extends StatefulWidget {
-  final int anchorSeconds; // 0 = the provider gave no clock
-  final String fallback; // shown when there is no clock, e.g. 63'
+  final FootyMatch match;
+  final String fallback; // minute text, e.g. 63'
   final bool frozen; // half-time
   final TextStyle? style;
   const LiveClock({
     super.key,
-    required this.anchorSeconds,
+    required this.match,
     this.fallback = '',
     this.frozen = false,
     this.style,
@@ -112,51 +217,52 @@ class LiveClock extends StatefulWidget {
 }
 
 class _LiveClockState extends State<LiveClock> {
-  Timer? _timer;
-  DateTime _anchorAt = DateTime.now();
+  Timer? _tick, _poll;
+  _Clock365? _c;
   int _shown = 0;
+
+  bool get _football =>
+      widget.match.sport == 'football' && !widget.match.fromEgyptApi;
 
   @override
   void initState() {
     super.initState();
-    _anchor();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+    if (!_football) return;
+    _sync();
+    _poll = Timer.periodic(const Duration(seconds: 15), (_) => _sync());
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) => _step());
   }
 
-  @override
-  void didUpdateWidget(covariant LiveClock old) {
-    super.didUpdateWidget(old);
-    if (old.anchorSeconds != widget.anchorSeconds ||
-        old.frozen != widget.frozen) {
-      _anchor();
-    }
+  Future<void> _sync() async {
+    final c = await Live365Clock.read(widget.match);
+    if (!mounted) return;
+    setState(() {
+      _c = c;
+      _shown = c?.seconds ?? 0;
+    });
   }
 
-  void _anchor() {
-    _anchorAt = DateTime.now();
-    _shown = widget.anchorSeconds;
-  }
-
-  void _tick() {
-    if (!mounted || widget.anchorSeconds <= 0 || widget.frozen) return;
-    final elapsed = DateTime.now().difference(_anchorAt).inSeconds;
-    final cap = (widget.anchorSeconds ~/ 60) * 60 + 59;
-    final v = (widget.anchorSeconds + elapsed).clamp(0, cap);
+  void _step() {
+    final c = _c;
+    if (!mounted || c == null || widget.frozen || !c.running) return;
+    final v = c.seconds + DateTime.now().difference(c.at).inSeconds;
     if (v != _shown) setState(() => _shown = v);
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _tick?.cancel();
+    _poll?.cancel();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (widget.anchorSeconds <= 0) {
+    final c = _c;
+    if (!_football || c == null || widget.frozen) {
       return Text(widget.fallback, style: widget.style);
     }
-    final v = _shown <= 0 ? widget.anchorSeconds : _shown;
+    final v = _shown <= 0 ? c.seconds : _shown;
     final mm = (v ~/ 60).toString();
     final ss = (v % 60).toString().padLeft(2, '0');
     return Text('$mm:$ss',
@@ -198,7 +304,7 @@ class MatchCard extends StatelessWidget {
                 const LiveDot(),
                 const SizedBox(width: 5),
                 LiveClock(
-                  anchorSeconds: m.clockSeconds,
+                  match: m,
                   fallback: m.minute.isNotEmpty ? m.minute : 'مباشر',
                   frozen: isHalfTime(m),
                   style: const TextStyle(
