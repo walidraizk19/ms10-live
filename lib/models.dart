@@ -213,12 +213,26 @@ class TeamStandingInfo {
   final String record; // e.g. 9-2-1 (W-D-L as provider gives)
   final String played;
 
+  /// The group this standing belongs to, exactly as the provider names it.
+  /// Empty when the competition is one flat table.
+  final String group;
+
   const TeamStandingInfo({
     required this.rank,
     required this.points,
     required this.record,
     required this.played,
+    this.group = '',
   });
+}
+
+/// One table of a competition: a league's single table, or one group of a
+/// group stage. Never merged, because a group table only means anything on
+/// its own.
+class StandingGroup {
+  final String name;
+  final List<StandingRow> rows;
+  const StandingGroup({required this.name, required this.rows});
 }
 
 class H2HScorer {

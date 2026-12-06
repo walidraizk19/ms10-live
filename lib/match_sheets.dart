@@ -185,7 +185,16 @@ class LeagueTablePage extends StatelessWidget {
   final String slug;
   final String titleAr;
 
-  const LeagueTablePage({super.key, required this.slug, required this.titleAr});
+  /// The group the match is being played in, so the screen opens on it. The
+  /// other groups stay below it: عرض الكل is still the whole competition.
+  final String groupName;
+
+  const LeagueTablePage({
+    super.key,
+    required this.slug,
+    required this.titleAr,
+    this.groupName = '',
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -193,7 +202,8 @@ class LeagueTablePage extends StatelessWidget {
       backgroundColor: Ms10Colors.bg,
       appBar: AppBar(
           title: Text(titleAr.isEmpty ? 'الترتيب' : 'ترتيب $titleAr')),
-      body: TournamentStandings(league: LeagueDef(slug, titleAr)),
+      body: TournamentStandings(
+          league: LeagueDef(slug, titleAr), initialGroup: groupName),
     );
   }
 }

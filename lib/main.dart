@@ -210,6 +210,7 @@ class _HomeShellState extends State<HomeShell> {
             builder: (_) => LeagueTablePage(
                   slug: qp['slug'] ?? 'esp.1',
                   titleAr: qp['leagueAr'] ?? 'الدوري الإسباني',
+                  groupName: qp['group'] ?? '',
                 )));
       });
     }

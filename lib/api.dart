@@ -103,8 +103,10 @@ class EspnApi {
     }
   }
 
-  /// Standings via the server proxy (ESPN CDN endpoint upstream).
-  static Future<List<StandingRow>> standings(String slug) async {
+  /// Standings via the server proxy (ESPN CDN endpoint upstream), one table
+  /// per group. A group stage comes back as four tables, not one merged list:
+  /// positions inside a group only mean something inside that group.
+  static Future<List<StandingGroup>> standingsGroups(String slug) async {
     final url = '$_base/standings?slug=$slug${_sportQ(slug)}';
     final res = await http
         .get(Uri.parse(url))
@@ -116,31 +118,32 @@ class EspnApi {
     final groups = (((data['content'] as Map?)?['standings'] as Map?)?['groups']
             as List?) ??
         const [];
-    final out = <StandingRow>[];
-    var offset = 0;
+    final out = <StandingGroup>[];
     for (final g in groups) {
-      final entries =
-          (((g as Map)['standings'] as Map?)?['entries'] as List?) ?? const [];
+      final gm = g as Map;
+      final name = (gm['name'] ?? '').toString();
+      final entries = ((gm['standings'] as Map?)?['entries'] as List?) ?? const [];
+      final rows = <StandingRow>[];
       for (var i = 0; i < entries.length; i++) {
         final e = entries[i] as Map<String, dynamic>;
         final team = e['team'] as Map<String, dynamic>? ?? {};
-        final name = team['displayName'] as String? ?? '';
+        final nm = team['displayName'] as String? ?? '';
         String? logo;
         final logos = team['logos'] as List?;
         if (logos != null && logos.isNotEmpty) {
           logo = (logos.first as Map)['href'] as String?;
         }
         final stats = <String, String>{};
-        for (final s in (e['stats'] as List? ?? const [])) {
-          final sm = s as Map<String, dynamic>;
+        for (final st in (e['stats'] as List? ?? const [])) {
+          final sm = st as Map<String, dynamic>;
           final n = sm['name'] as String?;
           if (n != null) stats[n] = (sm['displayValue'] ?? '').toString();
         }
         int iv(String k) => int.tryParse(stats[k] ?? '') ?? 0;
-        out.add(StandingRow(
-          pos: offset + i + 1,
-          team: name,
-          teamAr: teamNameAr(name),
+        rows.add(StandingRow(
+          pos: iv('rank') > 0 ? iv('rank') : i + 1,
+          team: nm,
+          teamAr: teamNameAr(nm),
           logo: logo,
           played: iv('gamesPlayed'),
           won: iv('wins'),
@@ -152,9 +155,28 @@ class EspnApi {
           points: iv('points'),
         ));
       }
-      offset += entries.length;
+      if (rows.isNotEmpty) out.add(StandingGroup(name: name, rows: rows));
     }
     return out;
+  }
+
+  /// Every row of every group, in provider order. Only for callers that cannot
+  /// show groups at all; the table screens use [standingsGroups].
+  static Future<List<StandingRow>> standings(String slug) async {
+    final groups = await standingsGroups(slug);
+    return [for (final g in groups) ...g.rows];
+  }
+
+  /// The crest to draw for a standings row: the provider's own image when it
+  /// has one, otherwise our 365 lookup by club name - the same route the
+  /// African pages use, which answers 404 when 365 has no crest for the club
+  /// and lets the app draw its neutral monogram. Never a second source.
+  static String? standingCrest(StandingRow r) {
+    final own = r.logo;
+    if (own != null && own.isNotEmpty) return own;
+    final nm = r.team.isEmpty ? r.teamAr : r.team;
+    if (nm.isEmpty) return null;
+    return '$kServerBase/api/crest365?team=${Uri.encodeComponent(nm)}';
   }
 }
 
@@ -609,6 +631,7 @@ class EspnDetailApi {
             points: stat('points'),
             record: stat('overall'),
             played: stat('gamesPlayed'),
+            group: (g['name'] ?? '').toString(),
           );
         }
       }

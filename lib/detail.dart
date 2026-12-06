@@ -8,6 +8,7 @@ import 'theme.dart';
 import 'leagues.dart' show teamNameAr;
 import 'match_sheets.dart';
 import 'widgets.dart';
+import 'tournament.dart' show TournamentStandings;
 
 /// Match detail in the 365Scores layout, MS10 identity:
 /// countdown header with both crests, then tabs:
@@ -32,7 +33,7 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
   KeyPlayer? _homeKey;
   KeyPlayer? _awayKey;
   bool _keysLoaded = false;
-  List<StandingRow>? _table;
+  List<StandingGroup>? _tableGroups;
   Map<String, String> _photos = {}; // player name -> TheSportsDB photo
   List<SeasonGame>? _homeSeason;
   List<SeasonGame>? _awaySeason;
@@ -218,9 +219,36 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
 
   Future<void> _loadTable() async {
     try {
-      final t = await EspnApi.standings(widget.match.leagueSlug);
-      if (mounted) setState(() => _table = t);
+      final t = await EspnApi.standingsGroups(widget.match.leagueSlug);
+      if (mounted) setState(() => _tableGroups = t);
     } catch (_) {}
+  }
+
+  /// The table this match belongs to: its group when the competition has
+  /// groups, the whole league when it has one table.
+  StandingGroup? get _matchGroup {
+    final gs = _tableGroups;
+    if (gs == null || gs.isEmpty) return null;
+    final m = widget.match;
+    bool isMine(StandingRow r) {
+      bool eq(String a, String b) =>
+          a.trim().toLowerCase() == b.trim().toLowerCase();
+      return eq(r.team, m.home) ||
+          eq(r.team, m.away) ||
+          (r.teamAr.isNotEmpty &&
+              (eq(r.teamAr, m.homeAr) || eq(r.teamAr, m.awayAr)));
+    }
+
+    for (final g in gs) {
+      if (g.rows.any(isMine)) return g;
+    }
+    return null;
+  }
+
+  String get _matchGroupName {
+    final fromSummary = _detail?.homeStanding?.group ?? '';
+    if (fromSummary.isNotEmpty) return fromSummary;
+    return _matchGroup?.name ?? '';
   }
 
   @override
@@ -570,17 +598,28 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
   }
 
   Widget _tablePositionsCard(FootyMatch m, MatchDetail d) {
+    final group = _matchGroup;
     final rows = <Widget>[];
-    for (final s in [d.homeStanding, d.awayStanding]) {
-      if (s == null) continue;
-      final isHome = identical(s, d.homeStanding);
-      rows.add(_miniTableRow(
-        s.rank,
-        isHome ? m.homeAr : m.awayAr,
-        isHome ? m.homeLogo : m.awayLogo,
-        s.played,
-        s.points,
-      ));
+    if (group != null && (_tableGroups?.length ?? 0) > 1) {
+      // A group competition: the card shows the group the match is being
+      // played in, whole, instead of two rows pulled out of a merged list.
+      for (final r in group.rows) {
+        rows.add(_miniTableRow(r.pos.toString(),
+            r.teamAr.isNotEmpty ? r.teamAr : r.team,
+            EspnApi.standingCrest(r), r.played.toString(), r.points.toString()));
+      }
+    } else {
+      for (final s in [d.homeStanding, d.awayStanding]) {
+        if (s == null) continue;
+        final isHome = identical(s, d.homeStanding);
+        rows.add(_miniTableRow(
+          s.rank,
+          isHome ? m.homeAr : m.awayAr,
+          isHome ? m.homeLogo : m.awayLogo,
+          s.played,
+          s.points,
+        ));
+      }
     }
     if (rows.isEmpty) {
       return _card(const Text('الترتيب مش متاح للبطولة دي',
@@ -595,13 +634,29 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
                 builder: (_) => LeagueTablePage(
                       slug: m.leagueSlug,
                       titleAr: m.leagueAr,
+                      groupName: _matchGroupName,
                     )));
           }),
+          if (group != null && (_tableGroups?.length ?? 0) > 1) ...[
+            const SizedBox(height: 2),
+            Text(_groupTitleOf(group.name),
+                style: const TextStyle(
+                    color: Ms10Colors.gold,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.bold)),
+          ],
           const SizedBox(height: 10),
           ...rows,
         ],
       ),
     );
+  }
+
+  static String _groupTitleOf(String raw) {
+    final t = raw.contains(' - ') ? raw.split(' - ').last.trim() : raw.trim();
+    final m = RegExp(r'^Group\s+([A-Za-z0-9]+)$').firstMatch(t);
+    if (m != null) return 'المجموعة ${m.group(1)}';
+    return t;
   }
 
   Widget _miniTableRow(
@@ -1389,98 +1444,11 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
   // ------------------------------------------------------------- standings
 
   Widget _standingsTab(FootyMatch m) {
-    final t = _table;
-    return _tabBody(children: [
-      if (t == null)
-        const Padding(padding: EdgeInsets.all(40), child: LoadingView())
-      else if (t.isEmpty)
-        const EmptyView(text: 'جدول الترتيب مش متاح للبطولة دي')
-      else
-        _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          _SectionTitle('ترتيب ${m.leagueAr}'),
-          const SizedBox(height: 8),
-          _tableHeader(),
-          for (final r in t) _tableRow(r, m),
-        ])),
-    ]);
-  }
-
-  Widget _tableHeader() {
-    const st = TextStyle(color: Ms10Colors.textMuted, fontSize: 11);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Row(children: [
-        const SizedBox(width: 22, child: Text('#', style: st)),
-        const SizedBox(width: 8),
-        const Expanded(child: Text('الفريق', style: st)),
-        _tcol('لعب', st),
-        _tcol('س:ع', st, w: 52),
-        _tcol('+/-', st),
-        _tcol('نقاط', st),
-      ]),
+    return TournamentStandings(
+      league: LeagueDef(m.leagueSlug, m.leagueAr),
+      initialGroup: _matchGroupName,
     );
   }
-
-  Widget _tcol(String s, TextStyle st, {double w = 40}) => SizedBox(
-      width: w,
-      child: Text(s, textAlign: TextAlign.center, style: st));
-
-  bool _isMatchTeam(StandingRow r, FootyMatch m) {
-    bool eq(String a, String b) =>
-        a.trim().toLowerCase() == b.trim().toLowerCase();
-    return eq(r.team, m.home) ||
-        eq(r.team, m.away) ||
-        (r.teamAr.isNotEmpty && (eq(r.teamAr, m.homeAr) || eq(r.teamAr, m.awayAr)));
-  }
-
-  Widget _tableRow(StandingRow r, FootyMatch m) {
-    final hi = _isMatchTeam(r, m);
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 2),
-      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(8),
-        color: hi ? Ms10Colors.gold.withValues(alpha: 0.10) : Colors.transparent,
-        border: hi
-            ? Border.all(color: Ms10Colors.gold.withValues(alpha: 0.30))
-            : null,
-      ),
-      child: Row(children: [
-        SizedBox(
-            width: 22,
-            child: Text('${r.pos}',
-                style: TextStyle(
-                    color: hi
-                        ? Ms10Colors.textPrimary
-                        : (r.pos <= 4 ? Ms10Colors.cyan : Ms10Colors.textPrimary),
-                    fontSize: 12,
-                    fontWeight: r.pos <= 4
-                        ? FontWeight.w800
-                        : FontWeight.normal))),
-        TeamLogo(url: r.logo, name: r.team, size: 20),
-        const SizedBox(width: 4),
-        Expanded(
-            child: Text(r.teamAr.isNotEmpty ? r.teamAr : r.team,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                    color: Ms10Colors.textPrimary, fontSize: 12))),
-        _tcell('${r.played}'),
-        _tcell('${r.gf}:${r.ga}', w: 52),
-        _tcell(r.diff),
-        _tcell('${r.points}', bold: true, color: Ms10Colors.gold),
-      ]),
-    );
-  }
-
-  Widget _tcell(String s, {bool bold = false, double w = 40, Color? color}) =>
-      SizedBox(
-      width: w,
-      child: Text(s,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-              color: color ?? Ms10Colors.textPrimary,
-              fontSize: 12,
-              fontWeight: bold ? FontWeight.w800 : FontWeight.normal)));
 
   // ------------------------------------------------------------- shared
 

@@ -215,14 +215,21 @@ class _TournamentMatchesState extends State<TournamentMatches>
 
 class TournamentStandings extends StatefulWidget {
   final LeagueDef league;
-  const TournamentStandings({super.key, required this.league});
+
+  /// The group this table should open on: the one the match is being played
+  /// in. It is moved to the top and marked; the other groups follow below, so
+  /// the screen is still the whole competition.
+  final String initialGroup;
+
+  const TournamentStandings({super.key, required this.league, this.initialGroup = ''});
+
   @override
   State<TournamentStandings> createState() => _TournamentStandingsState();
 }
 
 class _TournamentStandingsState extends State<TournamentStandings>
     with AutomaticKeepAliveClientMixin {
-  List<StandingRow>? _rows;
+  List<StandingGroup>? _groups;
   bool _failed = false;
 
   @override
@@ -236,24 +243,51 @@ class _TournamentStandingsState extends State<TournamentStandings>
 
   Future<void> _load() async {
     setState(() {
-      _rows = null;
+      _groups = null;
       _failed = false;
     });
     try {
-      final rows = await EspnApi.standings(widget.league.slug);
-      if (mounted) setState(() => _rows = rows);
+      final g = await EspnApi.standingsGroups(widget.league.slug);
+      if (mounted) setState(() => _groups = g);
     } catch (_) {
       if (mounted) setState(() => _failed = true);
     }
+  }
+
+  /// "2026-27 CAF Confederation Cup - Group A" is the provider's name; the
+  /// table header only needs the part that tells the groups apart.
+  static String groupTitle(String raw) {
+    final t = raw.contains(' - ') ? raw.split(' - ').last.trim() : raw.trim();
+    final m = RegExp(r'^Group\s+([A-Za-z0-9]+)$').firstMatch(t);
+    if (m != null) return 'المجموعة ${m.group(1)}';
+    return t.isEmpty ? 'الترتيب' : t;
+  }
+
+  int get _matchGroupIndex {
+    final gs = _groups;
+    if (gs == null || widget.initialGroup.isEmpty) return -1;
+    final want = widget.initialGroup.trim().toLowerCase();
+    for (var i = 0; i < gs.length; i++) {
+      if (gs[i].name.trim().toLowerCase() == want) return i;
+    }
+    // A name that does not match exactly still identifies the group when it is
+    // the only one carrying that label (the provider sometimes adds the season).
+    for (var i = 0; i < gs.length; i++) {
+      final have = gs[i].name.trim().toLowerCase();
+      if (have.isNotEmpty && (have.contains(want) || want.contains(have))) {
+        return i;
+      }
+    }
+    return -1;
   }
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
     if (_failed) return ErrorView(message: 'load', onRetry: _load);
-    final rows = _rows;
-    if (rows == null) return const LoadingView();
-    if (rows.isEmpty) {
+    final groups = _groups;
+    if (groups == null) return const LoadingView();
+    if (groups.isEmpty) {
       return RefreshIndicator(
         onRefresh: _load,
         child: ListView(children: const [
@@ -262,77 +296,130 @@ class _TournamentStandingsState extends State<TournamentStandings>
         ]),
       );
     }
+    final matchAt = _matchGroupIndex;
+    final order = <int>[
+      if (matchAt >= 0) matchAt,
+      for (var i = 0; i < groups.length; i++)
+        if (i != matchAt) i,
+    ];
+    final showTitles = groups.length > 1;
+    final children = <Widget>[];
+    for (final i in order) {
+      final g = groups[i];
+      if (showTitles) {
+        children.add(_groupHeader(g.name, isMatchGroup: i == matchAt));
+      }
+      children.addAll(g.rows.map((r) => _row(r, i == matchAt)));
+    }
     return RefreshIndicator(
       onRefresh: _load,
-      child: ListView.builder(
-        itemCount: rows.length + 1,
-        itemBuilder: (_, i) {
-          if (i == 0) return _header();
-          final r = rows[i - 1];
-          final top = r.pos <= 4;
-          return Container(
-            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-            decoration: BoxDecoration(
-              color: top
-                  ? Ms10Colors.cyan.withValues(alpha: 0.05)
-                  : Ms10Colors.card,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                  color: top
-                      ? Ms10Colors.cyan.withValues(alpha: 0.22)
-                      : Ms10Colors.border),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              child: Row(
-                children: [
-                  Container(
-                    width: 3.5,
-                    height: 20,
-                    margin: const EdgeInsets.only(left: 6),
-                    decoration: BoxDecoration(
-                      gradient: top ? Ms10Colors.gradient : null,
-                      color: top ? null : Ms10Colors.borderStrong,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                  SizedBox(
-                    width: 22,
-                    child: Text('${r.pos}',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 12.5,
-                          color: top ? Ms10Colors.cyan : Ms10Colors.textMuted,
-                        )),
-                  ),
-                  TeamLogo(url: r.logo, name: r.teamAr, size: 24),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(r.teamAr,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 13, fontWeight: FontWeight.w600)),
-                  ),
-                  _stat('${r.played}'),
-                  _stat('${r.won}'),
-                  _stat('${r.drawn}'),
-                  _stat('${r.lost}'),
-                  _stat(r.diff),
-                  SizedBox(
-                    width: 34,
-                    child: Text('${r.points}',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 13,
-                            color: Ms10Colors.gold)),
-                  ),
-                ],
+      child: ListView(children: [
+        _header(),
+        ...children,
+        const SizedBox(height: 16),
+      ]),
+    );
+  }
+
+  Widget _groupHeader(String name, {required bool isMatchGroup}) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 14, 12, 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: isMatchGroup
+            ? Ms10Colors.gold.withValues(alpha: 0.10)
+            : Ms10Colors.surface,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+            color: isMatchGroup
+                ? Ms10Colors.gold.withValues(alpha: 0.45)
+                : Ms10Colors.border),
+      ),
+      child: Row(children: [
+        Expanded(
+          child: Text(groupTitle(name),
+              style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: isMatchGroup
+                      ? Ms10Colors.gold
+                      : Ms10Colors.textPrimary)),
+        ),
+        if (isMatchGroup)
+          const Text('مجموعة الماتش',
+              style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.bold,
+                  color: Ms10Colors.gold)),
+      ]),
+    );
+  }
+
+  Widget _row(StandingRow r, bool matchGroup) {
+    final top = matchGroup && r.pos <= 2;
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+      decoration: BoxDecoration(
+        color: top
+            ? Ms10Colors.cyan.withValues(alpha: 0.05)
+            : Ms10Colors.card,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+            color: top
+                ? Ms10Colors.cyan.withValues(alpha: 0.22)
+                : Ms10Colors.border),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        child: Row(
+          children: [
+            Container(
+              width: 3.5,
+              height: 20,
+              margin: const EdgeInsets.only(left: 6),
+              decoration: BoxDecoration(
+                gradient: top ? Ms10Colors.gradient : null,
+                color: top ? null : Ms10Colors.borderStrong,
+                borderRadius: BorderRadius.circular(2),
               ),
             ),
-          );
-        },
+            SizedBox(
+              width: 22,
+              child: Text('${r.pos}',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12.5,
+                    color: top ? Ms10Colors.cyan : Ms10Colors.textMuted,
+                  )),
+            ),
+            TeamLogo(
+                url: EspnApi.standingCrest(r),
+                name: r.teamAr.isNotEmpty ? r.teamAr : r.team,
+                size: 24),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(r.teamAr.isNotEmpty ? r.teamAr : r.team,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 13, fontWeight: FontWeight.w600)),
+            ),
+            _stat('${r.played}'),
+            _stat('${r.won}'),
+            _stat('${r.drawn}'),
+            _stat('${r.lost}'),
+            _stat(r.diff),
+            SizedBox(
+              width: 34,
+              child: Text('${r.points}',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13,
+                      color: Ms10Colors.gold)),
+            ),
+          ],
+        ),
       ),
     );
   }
