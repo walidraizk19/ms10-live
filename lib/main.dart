@@ -10,6 +10,7 @@ import 'sound_settings.dart';
 import 'search_page.dart';
 import 'club_page.dart';
 import 'egypt_league_page.dart';
+import 'egypt_match_page.dart';
 import 'egypt_squad_page.dart';
 import 'onboarding.dart';
 import 'detail.dart';
@@ -116,6 +117,28 @@ class _HomeShellState extends State<HomeShell> {
         if (!mounted) return;
         Navigator.of(context).push(MaterialPageRoute(
             builder: (_) => EgyptSquadPage(clubName: nm)));
+      });
+    }
+    if (Uri.base.queryParameters['demo'] == 'egymatch') {
+      // QA only: open one Egyptian match page straight from the query string.
+      final qp = Uri.base.queryParameters;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => EgyptMatchPage(
+                  competition: qp['comp'] ?? 'الدوري المصري',
+                  fixture: EgyFixture(
+                    id: qp['id'] ?? 'kp200901086',
+                    date: DateTime.tryParse(qp['date'] ?? '') ?? DateTime.now(),
+                    state: qp['state'] ?? 'post',
+                    homeName: qp['home'] ?? 'الشرقية إنبي',
+                    homeLogo: qp['hlogo'] ?? '',
+                    homeScore: qp['hs'] ?? '1',
+                    awayName: qp['away'] ?? 'سيراميكا كليوباترا',
+                    awayLogo: qp['alogo'] ?? '',
+                    awayScore: qp['as'] ?? '0',
+                  ),
+                )));
       });
     }
     if (Uri.base.queryParameters['demo'] == 'egypt') {

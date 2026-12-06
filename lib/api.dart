@@ -1397,6 +1397,71 @@ class EgyptApi {
     return out;
   }
 
+  /// One Egyptian fixture, from koraplus' own match page. The page carries the
+  /// events and both lineups with the players' own photos; a fixture koraplus
+  /// has no detail for comes back ok with empty lists, never with invented data.
+  static Future<EgyMatch> match(String id) async {
+    final num = id.replaceAll(RegExp(r'[^0-9]'), '');
+    final res = await http
+        .get(Uri.parse('$kServerBase/api/egy/match?id=$num'))
+        .timeout(const Duration(seconds: 25));
+    if (res.statusCode != 200) {
+      throw ApiException('egyMatch: HTTP ${res.statusCode}');
+    }
+    final data = json.decode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+    final events = <EgyMatchEvent>[];
+    for (final e in (data['events'] as List? ?? const [])) {
+      final m = e as Map<String, dynamic>;
+      events.add(EgyMatchEvent(
+        type: (m['type'] ?? '').toString(),
+        minute: (m['minute'] ?? '').toString(),
+        player: (m['player'] ?? '').toString(),
+        player2: (m['player2'] ?? '').toString(),
+        side: (m['side'] ?? '').toString(),
+        score: (m['score'] ?? '').toString(),
+      ));
+    }
+    List<EgyLineupPlayer> lineup(String key) {
+      final out = <EgyLineupPlayer>[];
+      for (final e in (data[key] as List? ?? const [])) {
+        final m = e as Map<String, dynamic>;
+        out.add(EgyLineupPlayer(
+          name: (m['name'] ?? '').toString(),
+          number: (m['number'] ?? '').toString(),
+          role: (m['role'] ?? '').toString(),
+          position: (m['position'] ?? '').toString(),
+          photo: _proxied((m['photo'] ?? '').toString()),
+          starter: m['starter'] == true,
+        ));
+      }
+      return out;
+    }
+
+    final h2h = <EgyH2H>[];
+    for (final e in (data['h2hGames'] as List? ?? const [])) {
+      final m = e as Map<String, dynamic>;
+      h2h.add(EgyH2H(
+        date: (m['date'] ?? '').toString(),
+        home: (m['home'] ?? '').toString(),
+        away: (m['away'] ?? '').toString(),
+        homeScore: (m['homeScore'] ?? '').toString(),
+        awayScore: (m['awayScore'] ?? '').toString(),
+        league: (m['league'] ?? '').toString(),
+      ));
+    }
+    return EgyMatch(
+      ok: data['ok'] == true,
+      status: (data['status'] ?? '').toString(),
+      venue: (data['venue'] ?? '').toString(),
+      homeFormation: (data['homeFormation'] ?? '').toString(),
+      awayFormation: (data['awayFormation'] ?? '').toString(),
+      events: events,
+      homeLineup: lineup('homeLineup'),
+      awayLineup: lineup('awayLineup'),
+      h2h: h2h,
+    );
+  }
+
   /// An Egyptian club's squad. Photos are 365's own, served through our photo
   /// route; a player 365 has no picture for 404s and the app draws a circle.
   static Future<EgySquad> squad(String clubName) async {
@@ -1436,6 +1501,83 @@ class EgyptApi {
     if (url.startsWith(kServerBase)) return url;
     return '$kServerBase/api/img?u=${Uri.encodeQueryComponent(url)}';
   }
+}
+
+class EgyMatchEvent {
+  final String type; // goal, yellow, red, sub
+  final String minute;
+  final String player;
+  final String player2; // assist, or the player going off
+  final String side; // home / away
+  final String score;
+  const EgyMatchEvent({
+    required this.type,
+    required this.minute,
+    required this.player,
+    this.player2 = '',
+    this.side = '',
+    this.score = '',
+  });
+}
+
+class EgyLineupPlayer {
+  final String name;
+  final String number;
+  final String role;
+  final String position;
+  final String photo;
+  final bool starter;
+  const EgyLineupPlayer({
+    required this.name,
+    this.number = '',
+    this.role = '',
+    this.position = '',
+    this.photo = '',
+    this.starter = false,
+  });
+}
+
+class EgyH2H {
+  final String date;
+  final String home;
+  final String away;
+  final String homeScore;
+  final String awayScore;
+  final String league;
+  const EgyH2H({
+    required this.date,
+    required this.home,
+    required this.away,
+    required this.homeScore,
+    required this.awayScore,
+    this.league = '',
+  });
+}
+
+/// One Egyptian fixture as koraplus' match page describes it.
+class EgyMatch {
+  final bool ok;
+  final String status;
+  final String venue;
+  final String homeFormation;
+  final String awayFormation;
+  final List<EgyMatchEvent> events;
+  final List<EgyLineupPlayer> homeLineup;
+  final List<EgyLineupPlayer> awayLineup;
+  final List<EgyH2H> h2h;
+  const EgyMatch({
+    required this.ok,
+    this.status = '',
+    this.venue = '',
+    this.homeFormation = '',
+    this.awayFormation = '',
+    this.events = const [],
+    this.homeLineup = const [],
+    this.awayLineup = const [],
+    this.h2h = const [],
+  });
+
+  bool get hasLineups => homeLineup.isNotEmpty || awayLineup.isNotEmpty;
 }
 
 /// One Egyptian competition, as the البطولات tab shows it.

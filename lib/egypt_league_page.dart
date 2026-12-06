@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'egypt_match_page.dart';
 import 'egypt_squad_page.dart';
 import 'theme.dart';
 
@@ -118,7 +119,7 @@ class _EgyptLeaguePageState extends State<EgyptLeaguePage> {
         ));
         lastDay = day;
       }
-      out.add(_fixtureRow(f));
+      out.add(_fixtureRow(f, c.title));
     }
     return out;
   }
@@ -174,10 +175,14 @@ class _EgyptLeaguePageState extends State<EgyptLeaguePage> {
     );
   }
 
-  Widget _fixtureRow(EgyFixture f) {
+  Widget _fixtureRow(EgyFixture f, String compTitle) {
     final live = f.state == 'in';
     final done = f.state == 'post';
-    return Container(
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => EgyptMatchPage(fixture: f, competition: compTitle))),
+      child: Container(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
@@ -212,6 +217,7 @@ class _EgyptLeaguePageState extends State<EgyptLeaguePage> {
         ),
         Expanded(child: _team(f.awayName, f.awayLogo, right: false)),
       ]),
+      ),
     );
   }
 
