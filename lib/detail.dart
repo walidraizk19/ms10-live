@@ -1653,15 +1653,10 @@ class LineupPitch extends StatelessWidget {
     // provider printed. A fixture whose roles are all plain "D"/"M" would
     // otherwise show a 4-5-1 shape for a 4-2-3-1, so those fall through to
     // the formation counts in the provider's own row order.
-    final shape = [byKind[1]?.length ?? 0, byKind[2]?.length ?? 0,
-        byKind[3]?.length ?? 0, byKind[4]?.length ?? 0];
-    final expected = parts.length >= 2
-        ? parts.reversed.toList()
-        : const <int>[];
-    final shapeOk = expected.length == 4 &&
-        shape[0] == expected[0] &&
-        shape[1] + shape[2] == expected[1] + expected[2] &&
-        shape[3] == expected[3];
+    // Role rows are used only when they give exactly as many lines as the
+    // provider printed. A fixture whose roles are all plain "D"/"M" cannot be
+    // split into a 4-2-3-1 from them, so it falls through to the counts.
+    final shapeOk = parts.isEmpty || roleRows.length == parts.length;
     if (gk.length == 1 && counted == players.length - 1 && shapeOk) {
       return [[gk.first], ...roleRows];
     }
