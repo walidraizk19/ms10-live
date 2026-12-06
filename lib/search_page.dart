@@ -83,15 +83,15 @@ class _SearchPageState extends State<SearchPage> {
                 final q = v.trim();
                 if (q.length >= 2) _run(q);
               },
-              style: const TextStyle(color: Ms10Colors.textPrimary),
+              style: TextStyle(color: Ms10Colors.textPrimary),
               decoration: InputDecoration(
                 hintText: 'اكتب اسم النادي... (بالإنجليزي)',
-                hintStyle: const TextStyle(color: Ms10Colors.textMuted),
-                prefixIcon: const Icon(Icons.search, color: Ms10Colors.cyan),
+                hintStyle: TextStyle(color: Ms10Colors.textMuted),
+                prefixIcon: Icon(Icons.search, color: Ms10Colors.cyan),
                 suffixIcon: _controller.text.isEmpty
                     ? null
                     : IconButton(
-                        icon: const Icon(Icons.close, color: Ms10Colors.textMuted),
+                        icon: Icon(Icons.close, color: Ms10Colors.textMuted),
                         onPressed: () {
                           _controller.clear();
                           _onChanged('');
@@ -114,12 +114,12 @@ class _SearchPageState extends State<SearchPage> {
 
   Widget _body() {
     if (_loading) {
-      return const Center(child: CircularProgressIndicator(color: Ms10Colors.cyan));
+      return Center(child: CircularProgressIndicator(color: Ms10Colors.cyan));
     }
     if (_failed) {
       return Center(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('تعذر البحث، جرب تاني',
+          Text('تعذر البحث، جرب تاني',
               style: TextStyle(color: Ms10Colors.textMuted)),
           const SizedBox(height: 10),
           TextButton(
@@ -130,7 +130,7 @@ class _SearchPageState extends State<SearchPage> {
       );
     }
     if (_query.length < 2) {
-      return const Center(
+      return Center(
         child: Padding(
           padding: EdgeInsets.all(24),
           child: Text('اكتب حرفين على الأقل من اسم النادي',
@@ -139,7 +139,7 @@ class _SearchPageState extends State<SearchPage> {
       );
     }
     if (_results.isEmpty) {
-      return const Center(
+      return Center(
         child: Padding(
           padding: EdgeInsets.all(24),
           child: Text('مفيش نتايج للاسم ده. جرب اسم تاني.',
@@ -173,9 +173,9 @@ class _SearchPageState extends State<SearchPage> {
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
           subtitle: Text(
             c.egypt ? 'الدوري المصري' : (c.slug.isEmpty ? 'المسابقة غير معروفة' : c.slug),
-            style: const TextStyle(color: Ms10Colors.textMuted, fontSize: 12),
+            style: TextStyle(color: Ms10Colors.textMuted, fontSize: 12),
           ),
-          trailing: const Icon(Icons.chevron_left, color: Ms10Colors.textMuted),
+          trailing: Icon(Icons.chevron_left, color: Ms10Colors.textMuted),
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute(builder: (_) => ClubPage(club: c)),
           ),
@@ -187,7 +187,7 @@ class _SearchPageState extends State<SearchPage> {
   Widget _monogram(String name) => Center(
         child: Text(
           name.isEmpty ? '?' : name.substring(0, 1).toUpperCase(),
-          style: const TextStyle(color: Ms10Colors.textMuted, fontWeight: FontWeight.bold),
+          style: TextStyle(color: Ms10Colors.textMuted, fontWeight: FontWeight.bold),
         ),
       );
 }

@@ -29,7 +29,7 @@ class TennisMatchCard extends StatelessWidget {
             m.round.isNotEmpty
                 ? '${m.tournament} • ${_roundAr(m.round)}'
                 : m.tournament,
-            style: const TextStyle(color: Ms10Colors.textMuted, fontSize: 11.5),
+            style: TextStyle(color: Ms10Colors.textMuted, fontSize: 11.5),
             overflow: TextOverflow.ellipsis,
           ),
           const SizedBox(height: 8),
@@ -41,19 +41,19 @@ class TennisMatchCard extends StatelessWidget {
             if (m.state == 'in') ...[
               const LiveDot(),
               const SizedBox(width: 5),
-              const Text('مباشر',
+              Text('مباشر',
                   style: TextStyle(
                       color: Ms10Colors.liveRed,
                       fontWeight: FontWeight.bold,
                       fontSize: 11.5)),
             ] else if (m.state == 'post')
-              const Text('انتهت',
+              Text('انتهت',
                   style:
                       TextStyle(color: Ms10Colors.textMuted, fontSize: 11.5))
             else
               Text(
                   '${DateFormat('EEEE', 'ar').format(m.startUtc.toLocal())} ${DateFormat('HH:mm').format(m.startUtc.toLocal())}',
-                  style: const TextStyle(
+                  style: TextStyle(
                       color: Ms10Colors.cyan, fontSize: 11.5)),
           ]),
         ]),
@@ -80,7 +80,7 @@ class TennisMatchCard extends StatelessWidget {
             const SizedBox(width: 6),
             Text('($rank)',
                 style:
-                    const TextStyle(color: Ms10Colors.textMuted, fontSize: 11)),
+                    TextStyle(color: Ms10Colors.textMuted, fontSize: 11)),
           ],
         ]),
       ),
@@ -176,12 +176,12 @@ class TennisDetailPage extends StatelessWidget {
                 child: m.state == 'pre'
                     ? Text(
                         DateFormat('HH:mm').format(m.startUtc.toLocal()),
-                        style: const TextStyle(
+                        style: TextStyle(
                             color: Ms10Colors.cyan,
                             fontWeight: FontWeight.bold,
                             fontSize: 20))
                     : Text('$setsWon1 - $setsWon2',
-                        style: const TextStyle(
+                        style: TextStyle(
                             color: Ms10Colors.textPrimary,
                             fontSize: 30,
                             fontWeight: FontWeight.bold)),
@@ -258,13 +258,13 @@ class TennisDetailPage extends StatelessWidget {
       const SizedBox(height: 6),
       Text(name,
           textAlign: TextAlign.center,
-          style: const TextStyle(
+          style: TextStyle(
               color: Ms10Colors.textPrimary,
               fontWeight: FontWeight.bold,
               fontSize: 14)),
       if (rank > 0)
         Text('التصنيف $rank',
-            style: const TextStyle(color: Ms10Colors.textMuted, fontSize: 11)),
+            style: TextStyle(color: Ms10Colors.textMuted, fontSize: 11)),
     ]);
   }
 
@@ -283,7 +283,7 @@ class TennisDetailPage extends StatelessWidget {
   Widget _title(String t) => Align(
         alignment: Alignment.centerRight,
         child: Text(t,
-            style: const TextStyle(
+            style: TextStyle(
                 color: Ms10Colors.textPrimary,
                 fontWeight: FontWeight.bold,
                 fontSize: 15)),
@@ -293,7 +293,7 @@ class TennisDetailPage extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Text(t,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Ms10Colors.textMuted, fontSize: 12)),
+            style: TextStyle(color: Ms10Colors.textMuted, fontSize: 12)),
       );
 
   Widget _playerCell(String name, bool winner) => Padding(
@@ -322,10 +322,10 @@ class TennisDetailPage extends StatelessWidget {
         child: Row(children: [
           Icon(icon, size: 16, color: Ms10Colors.cyan),
           const SizedBox(width: 8),
-          Text('$label: ', style: const TextStyle(color: Ms10Colors.textMuted)),
+          Text('$label: ', style: TextStyle(color: Ms10Colors.textMuted)),
           Expanded(
               child: Text(value,
-                  style: const TextStyle(color: Ms10Colors.textPrimary))),
+                  style: TextStyle(color: Ms10Colors.textPrimary))),
         ]),
       );
 }
@@ -419,7 +419,7 @@ class _TennisTourPageState extends State<TennisTourPage> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(14, 12, 14, 2),
                 child: Text(t,
-                    style: const TextStyle(
+                    style: TextStyle(
                         color: Ms10Colors.cyan,
                         fontWeight: FontWeight.bold,
                         fontSize: 14)),

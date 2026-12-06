@@ -124,7 +124,7 @@ class _NewsTabState extends State<NewsTab> with AutomaticKeepAliveClientMixin {
                   [n.source, _ago(n.published)]
                       .where((s) => s.isNotEmpty)
                       .join(' • '),
-                  style: const TextStyle(
+                  style: TextStyle(
                       color: Ms10Colors.textMuted, fontSize: 12),
                 ),
               ),

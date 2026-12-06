@@ -92,7 +92,7 @@ class _BasketballDetailPageState extends State<BasketballDetailPage> {
         body: SafeArea(
           child: Column(children: [
             _header(),
-            const TabBar(
+            TabBar(
               labelColor: Ms10Colors.cyan,
               unselectedLabelColor: Ms10Colors.textMuted,
               indicatorColor: Ms10Colors.cyan,
@@ -141,7 +141,7 @@ class _BasketballDetailPageState extends State<BasketballDetailPage> {
               const SizedBox(height: 4),
               Text(m.homeAr,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                       color: Ms10Colors.textPrimary,
                       fontWeight: FontWeight.bold,
                       fontSize: 13)),
@@ -152,17 +152,17 @@ class _BasketballDetailPageState extends State<BasketballDetailPage> {
             child: m.state == 'pre'
                 ? Column(children: [
                     Text(dateFmt,
-                        style: const TextStyle(
+                        style: TextStyle(
                             color: Ms10Colors.textMuted, fontSize: 12)),
                     Text(timeFmt,
-                        style: const TextStyle(
+                        style: TextStyle(
                             color: Ms10Colors.cyan,
                             fontWeight: FontWeight.bold,
                             fontSize: 20)),
                   ])
                 : Column(children: [
                     Text('${m.homeScore} - ${m.awayScore}',
-                        style: const TextStyle(
+                        style: TextStyle(
                             color: Ms10Colors.textPrimary,
                             fontSize: 30,
                             fontWeight: FontWeight.bold)),
@@ -172,12 +172,12 @@ class _BasketballDetailPageState extends State<BasketballDetailPage> {
                         const LiveDot(),
                         const SizedBox(width: 5),
                         Text(m.minute.isNotEmpty ? m.minute : 'مباشر',
-                            style: const TextStyle(
+                            style: TextStyle(
                                 color: Ms10Colors.liveRed,
                                 fontWeight: FontWeight.bold)),
                       ])
                     else
-                      const Text('انتهت',
+                      Text('انتهت',
                           style: TextStyle(color: Ms10Colors.textMuted)),
                   ]),
           ),
@@ -187,7 +187,7 @@ class _BasketballDetailPageState extends State<BasketballDetailPage> {
               const SizedBox(height: 4),
               Text(m.awayAr,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                       color: Ms10Colors.textPrimary,
                       fontWeight: FontWeight.bold,
                       fontSize: 13)),
@@ -217,7 +217,7 @@ class _BasketballDetailPageState extends State<BasketballDetailPage> {
   Widget _title(String t) => Align(
         alignment: Alignment.centerRight,
         child: Text(t,
-            style: const TextStyle(
+            style: TextStyle(
                 color: Ms10Colors.textPrimary,
                 fontWeight: FontWeight.bold,
                 fontSize: 15)),
@@ -307,7 +307,7 @@ class _BasketballDetailPageState extends State<BasketballDetailPage> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                   color: Ms10Colors.textPrimary,
                   fontWeight: FontWeight.bold,
                   fontSize: 13)),
@@ -321,7 +321,7 @@ class _BasketballDetailPageState extends State<BasketballDetailPage> {
             borderRadius: BorderRadius.circular(10),
           ),
           child: Text(v,
-              style: const TextStyle(
+              style: TextStyle(
                   color: Ms10Colors.textPrimary,
                   fontWeight: FontWeight.bold,
                   fontSize: 16)),
@@ -334,7 +334,7 @@ class _BasketballDetailPageState extends State<BasketballDetailPage> {
                 width: 92,
                 child: Text(label,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
+                    style: TextStyle(
                         color: Ms10Colors.textMuted, fontSize: 12.5))),
             Expanded(child: Center(child: chip(av))),
           ]),
@@ -352,7 +352,7 @@ class _BasketballDetailPageState extends State<BasketballDetailPage> {
       statRow('أسيست', '${home?.assists ?? 0}', '${away?.assists ?? 0}'),
       statRow('مباريات', '${home?.apps ?? 0}', '${away?.apps ?? 0}'),
       const SizedBox(height: 4),
-      const Center(
+      Center(
         child: Text('إحصائيات الموسم',
             style: TextStyle(color: Ms10Colors.textMuted, fontSize: 10.5)),
       ),
@@ -367,7 +367,7 @@ class _BasketballDetailPageState extends State<BasketballDetailPage> {
         .map((w) => w.characters.first.toUpperCase())
         .join();
     final monogram = Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
           shape: BoxShape.circle, gradient: Ms10Colors.gradient),
       alignment: Alignment.center,
       child: Text(initials.isEmpty ? '؟' : initials,
@@ -380,7 +380,7 @@ class _BasketballDetailPageState extends State<BasketballDetailPage> {
       width: r * 2 + 5,
       height: r * 2 + 5,
       padding: const EdgeInsets.all(2.5),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
           shape: BoxShape.circle, gradient: Ms10Colors.gradient),
       child: ClipOval(
         child: url.isEmpty
@@ -405,18 +405,18 @@ class _BasketballDetailPageState extends State<BasketballDetailPage> {
             Expanded(
                 child: Center(
                     child: Text(st.homeVal,
-                        style: const TextStyle(
+                        style: TextStyle(
                             color: Ms10Colors.textPrimary,
                             fontWeight: FontWeight.bold)))),
             Expanded(
                 flex: 2,
                 child: Text(st.labelAr,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: Ms10Colors.textMuted))),
+                    style: TextStyle(color: Ms10Colors.textMuted))),
             Expanded(
                 child: Center(
                     child: Text(st.awayVal,
-                        style: const TextStyle(
+                        style: TextStyle(
                             color: Ms10Colors.textPrimary,
                             fontWeight: FontWeight.bold)))),
           ]),
@@ -435,10 +435,10 @@ class _BasketballDetailPageState extends State<BasketballDetailPage> {
             Icon(icon, size: 16, color: Ms10Colors.cyan),
             const SizedBox(width: 8),
             Text('$label: ',
-                style: const TextStyle(color: Ms10Colors.textMuted)),
+                style: TextStyle(color: Ms10Colors.textMuted)),
             Expanded(
                 child: Text(value,
-                    style: const TextStyle(color: Ms10Colors.textPrimary))),
+                    style: TextStyle(color: Ms10Colors.textPrimary))),
           ]),
         );
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -467,7 +467,7 @@ class _BasketballDetailPageState extends State<BasketballDetailPage> {
       if (players.isEmpty)
         _card(Text('البوكس سكور لـ$teamName مش متاح',
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Ms10Colors.textMuted)))
+            style: TextStyle(color: Ms10Colors.textMuted)))
       else
         _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           _title('بوكس سكور $teamName'),
@@ -503,7 +503,7 @@ class _BasketballDetailPageState extends State<BasketballDetailPage> {
         flex: flex,
         child: Text(t,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Ms10Colors.textMuted, fontSize: 11)));
+            style: TextStyle(color: Ms10Colors.textMuted, fontSize: 11)));
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(children: [
@@ -536,7 +536,7 @@ class _BasketballDetailPageState extends State<BasketballDetailPage> {
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(p.jersey,
-                    style: const TextStyle(
+                    style: TextStyle(
                         color: Ms10Colors.cyan,
                         fontSize: 11,
                         fontWeight: FontWeight.bold)),
@@ -574,7 +574,7 @@ class _BasketballDetailPageState extends State<BasketballDetailPage> {
     final games = _summary!.h2hGames;
     return _tabBody(children: [
       if (games.isEmpty)
-        _card(const Text('مفيش مواجهات سابقة مسجلة بينهم',
+        _card(Text('مفيش مواجهات سابقة مسجلة بينهم',
             textAlign: TextAlign.center,
             style: TextStyle(color: Ms10Colors.textMuted)))
       else
@@ -587,25 +587,25 @@ class _BasketballDetailPageState extends State<BasketballDetailPage> {
               child: Column(children: [
                 if (g.date != null)
                   Text(DateFormat('d/M/yy').format(g.date!.toLocal()),
-                      style: const TextStyle(
+                      style: TextStyle(
                           color: Ms10Colors.textMuted, fontSize: 11)),
                 Row(children: [
                   Expanded(
                       child: Text(g.homeTeam,
                           textAlign: TextAlign.end,
-                          style: const TextStyle(
+                          style: TextStyle(
                               color: Ms10Colors.textPrimary,
                               fontSize: 12.5))),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     child: Text('${g.homeScore} - ${g.awayScore}',
-                        style: const TextStyle(
+                        style: TextStyle(
                             color: Ms10Colors.cyan,
                             fontWeight: FontWeight.bold)),
                   ),
                   Expanded(
                       child: Text(g.awayTeam,
-                          style: const TextStyle(
+                          style: TextStyle(
                               color: Ms10Colors.textPrimary,
                               fontSize: 12.5))),
                 ]),
@@ -647,7 +647,7 @@ class _BasketballDetailPageState extends State<BasketballDetailPage> {
         flex: flex,
         child: Text(t,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Ms10Colors.textMuted, fontSize: 11)));
+            style: TextStyle(color: Ms10Colors.textMuted, fontSize: 11)));
     return Row(children: [
       h('#'),
       h('الفريق', flex: 4),
@@ -680,7 +680,7 @@ class _BasketballDetailPageState extends State<BasketballDetailPage> {
             Expanded(
                 child: Text(r.team,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                         color: Ms10Colors.textPrimary, fontSize: 12))),
           ]),
         ),
@@ -695,5 +695,5 @@ class _BasketballDetailPageState extends State<BasketballDetailPage> {
   Widget _sv(String v) => Expanded(
       child: Text(v,
           textAlign: TextAlign.center,
-          style: const TextStyle(color: Ms10Colors.textPrimary, fontSize: 12)));
+          style: TextStyle(color: Ms10Colors.textPrimary, fontSize: 12)));
 }

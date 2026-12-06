@@ -67,7 +67,7 @@ class _EgyptLeaguePageState extends State<EgyptLeaguePage> {
     if (_failed) {
       return Center(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('تعذر تحميل المسابقات المصرية',
+          Text('تعذر تحميل المسابقات المصرية',
               style: TextStyle(color: Ms10Colors.textMuted)),
           const SizedBox(height: 12),
           TextButton(onPressed: _load, child: const Text('حاول تاني')),
@@ -76,14 +76,14 @@ class _EgyptLeaguePageState extends State<EgyptLeaguePage> {
     }
     var comps = _comps;
     if (comps == null) {
-      return const Center(
+      return Center(
           child: CircularProgressIndicator(color: Ms10Colors.cyan));
     }
     if (widget.onlyCid.isNotEmpty) {
       comps = comps.where((c) => c.cid == widget.onlyCid).toList();
     }
     if (comps.isEmpty) {
-      return const Center(
+      return Center(
           child: Text('مفيش مسابقات مصرية متاحة دلوقتي',
               style: TextStyle(color: Ms10Colors.textMuted)));
     }
@@ -126,7 +126,7 @@ class _EgyptLeaguePageState extends State<EgyptLeaguePage> {
         out.add(Padding(
           padding: const EdgeInsets.fromLTRB(20, 10, 20, 6),
           child: Text(day,
-              style: const TextStyle(
+              style: TextStyle(
                   color: Ms10Colors.textMuted,
                   fontSize: 12,
                   fontWeight: FontWeight.bold)),
@@ -152,11 +152,11 @@ class _EgyptLeaguePageState extends State<EgyptLeaguePage> {
           width: 44,
           height: 44,
           child: c.logo.isEmpty
-              ? const Icon(Icons.emoji_events, color: Ms10Colors.textFaint)
+              ? Icon(Icons.emoji_events, color: Ms10Colors.textFaint)
               : Image.network(c.logo,
                   fit: BoxFit.contain,
                   errorBuilder: (_, __, ___) =>
-                      const Icon(Icons.emoji_events, color: Ms10Colors.textFaint)),
+                      Icon(Icons.emoji_events, color: Ms10Colors.textFaint)),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -168,7 +168,7 @@ class _EgyptLeaguePageState extends State<EgyptLeaguePage> {
               Padding(
                 padding: const EdgeInsets.only(top: 2),
                 child: Text(c.subtitle,
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 11.5, color: Ms10Colors.textMuted)),
               ),
           ]),
@@ -182,7 +182,7 @@ class _EgyptLeaguePageState extends State<EgyptLeaguePage> {
               border: Border.all(color: Ms10Colors.borderStrong),
             ),
             child: Text(c.tier,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 10.5, color: Ms10Colors.textMuted)),
           ),
       ]),

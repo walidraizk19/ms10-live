@@ -211,7 +211,7 @@ class _ClubPageState extends State<ClubPage> with SingleTickerProviderStateMixin
           _header(),
           _bioCard(),
           if (_loading)
-            const Padding(
+            Padding(
               padding: EdgeInsets.all(40),
               child:
                   Center(child: CircularProgressIndicator(color: Ms10Colors.cyan)),
@@ -254,7 +254,7 @@ class _ClubPageState extends State<ClubPage> with SingleTickerProviderStateMixin
           Text(
             widget.club.egypt ? 'الدوري المصري' : leagueNameAr(_slug),
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Ms10Colors.textMuted, fontSize: 12),
+            style: TextStyle(color: Ms10Colors.textMuted, fontSize: 12),
           ),
         ]),
       );
@@ -262,7 +262,7 @@ class _ClubPageState extends State<ClubPage> with SingleTickerProviderStateMixin
   Widget _initial() => Center(
         child: Text(
           widget.club.name.isEmpty ? '?' : widget.club.name.substring(0, 1),
-          style: const TextStyle(
+          style: TextStyle(
               color: Ms10Colors.textMuted,
               fontSize: 40,
               fontWeight: FontWeight.bold),
@@ -289,25 +289,25 @@ class _ClubPageState extends State<ClubPage> with SingleTickerProviderStateMixin
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            const Icon(Icons.menu_book_outlined, size: 16, color: Ms10Colors.cyan),
+            Icon(Icons.menu_book_outlined, size: 16, color: Ms10Colors.cyan),
             const SizedBox(width: 6),
             const Text('السيرة الذاتية',
                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
           ]),
           const SizedBox(height: 8),
           Text(title,
-              style: const TextStyle(
+              style: TextStyle(
                   fontWeight: FontWeight.w600,
                   fontSize: 13,
                   color: Ms10Colors.textPrimary)),
           const SizedBox(height: 6),
           Text(
             shown,
-            style: const TextStyle(
+            style: TextStyle(
                 color: Ms10Colors.textMuted, fontSize: 12.5, height: 1.6),
           ),
           if (typing)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(top: 8),
               child: Text('اضغط لإظهار السيرة كاملة',
                   style: TextStyle(color: Ms10Colors.textFaint, fontSize: 11)),
@@ -384,7 +384,7 @@ class _ClubPageState extends State<ClubPage> with SingleTickerProviderStateMixin
         const SizedBox(width: 8),
         Expanded(
           child: Text(leagueNameAr(slug),
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w800,
                   color: Ms10Colors.textPrimary)),
@@ -396,7 +396,7 @@ class _ClubPageState extends State<ClubPage> with SingleTickerProviderStateMixin
   Widget _sectionTitle(String t) => Padding(
         padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
         child: Text(t,
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w800,
                 color: Ms10Colors.textPrimary)),
@@ -405,14 +405,14 @@ class _ClubPageState extends State<ClubPage> with SingleTickerProviderStateMixin
   Widget _emptyLine(String t) => Padding(
         padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
         child: Text(t,
-            style: const TextStyle(color: Ms10Colors.textMuted, fontSize: 12.5)),
+            style: TextStyle(color: Ms10Colors.textMuted, fontSize: 12.5)),
       );
 
   Widget _note(String t) => Padding(
         padding: const EdgeInsets.all(28),
         child: Text(t,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Ms10Colors.textMuted)),
+            style: TextStyle(color: Ms10Colors.textMuted)),
       );
 
   /// One match. The club's own score is always the left number and a win, draw
@@ -472,7 +472,7 @@ class _ClubPageState extends State<ClubPage> with SingleTickerProviderStateMixin
               errorBuilder: (_, __, ___) => Center(
                     child: Text(
                       oppName.isEmpty ? '?' : oppName.substring(0, 1),
-                      style: const TextStyle(
+                      style: TextStyle(
                           color: Ms10Colors.textMuted,
                           fontSize: 13,
                           fontWeight: FontWeight.bold),
@@ -487,7 +487,7 @@ class _ClubPageState extends State<ClubPage> with SingleTickerProviderStateMixin
               Text('${isHome ? 'ضد' : 'خارج'} $oppName',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                       color: Ms10Colors.textPrimary,
                       fontSize: 13.5,
                       fontWeight: FontWeight.w700)),
@@ -497,7 +497,7 @@ class _ClubPageState extends State<ClubPage> with SingleTickerProviderStateMixin
                   // lets the two numbers swap places. The date is Latin text,
                   // so it is laid out left to right on its own.
                   textDirection: g.state == 'in' ? null : ui.TextDirection.ltr,
-                  style: const TextStyle(
+                  style: TextStyle(
                       color: Ms10Colors.textFaint, fontSize: 11)),
             ],
           ),
@@ -511,7 +511,7 @@ class _ClubPageState extends State<ClubPage> with SingleTickerProviderStateMixin
                 // The dash between two digits reorders them in an Arabic
                 // paragraph; the club's own score is always the left number.
                 textDirection: ui.TextDirection.ltr,
-                style: const TextStyle(
+                style: TextStyle(
                     color: Ms10Colors.textPrimary,
                     fontWeight: FontWeight.w800,
                     fontSize: 14),
@@ -597,11 +597,11 @@ class _ClubPageState extends State<ClubPage> with SingleTickerProviderStateMixin
                   width: 40,
                   height: 40,
                   child: image.isEmpty
-                      ? const Icon(Icons.groups_outlined,
+                      ? Icon(Icons.groups_outlined,
                           color: Ms10Colors.textMuted)
                       : Image.network(proxiedImageUrl(image),
                           fit: BoxFit.contain,
-                          errorBuilder: (_, __, ___) => const Icon(
+                          errorBuilder: (_, __, ___) => Icon(
                               Icons.groups_outlined,
                               color: Ms10Colors.textMuted)),
                 ),
@@ -611,18 +611,18 @@ class _ClubPageState extends State<ClubPage> with SingleTickerProviderStateMixin
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(title,
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w800,
                             color: Ms10Colors.textPrimary)),
                     const SizedBox(height: 2),
                     Text(subtitle,
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 11.5, color: Ms10Colors.textMuted)),
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_left, color: Ms10Colors.textMuted),
+              Icon(Icons.chevron_left, color: Ms10Colors.textMuted),
             ]),
           ),
         ]),

@@ -51,7 +51,7 @@ class _EgyptSquadPageState extends State<EgyptSquadPage> {
     if (_failed) {
       return Center(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('تعذر تحميل قائمة اللاعبين',
+          Text('تعذر تحميل قائمة اللاعبين',
               style: TextStyle(color: Ms10Colors.textMuted)),
           const SizedBox(height: 12),
           TextButton(onPressed: _load, child: const Text('حاول تاني')),
@@ -60,11 +60,11 @@ class _EgyptSquadPageState extends State<EgyptSquadPage> {
     }
     final groups = _groups;
     if (groups == null) {
-      return const Center(
+      return Center(
           child: CircularProgressIndicator(color: Ms10Colors.cyan));
     }
     if (groups.isEmpty) {
-      return const Center(
+      return Center(
           child: Text('مفيش قائمة لاعبين للنادي ده دلوقتي',
               style: TextStyle(color: Ms10Colors.textMuted)));
     }
@@ -76,7 +76,7 @@ class _EgyptSquadPageState extends State<EgyptSquadPage> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
             child: Text('$_total لاعب',
-                style: const TextStyle(
+                style: TextStyle(
                     color: Ms10Colors.textMuted, fontSize: 12)),
           ),
           for (final g in groups) ...[
@@ -115,7 +115,7 @@ class _EgyptSquadPageState extends State<EgyptSquadPage> {
           Padding(
             padding: const EdgeInsets.only(left: 8),
             child: Text('${p.age}',
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 11.5, color: Ms10Colors.textFaint)),
           ),
         const SizedBox(width: 10),
@@ -124,7 +124,7 @@ class _EgyptSquadPageState extends State<EgyptSquadPage> {
           child: Text(
             p.jersey,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.bold,
                 color: Ms10Colors.cyan),
@@ -140,12 +140,12 @@ class _EgyptSquadPageState extends State<EgyptSquadPage> {
       width: 38,
       height: 38,
       alignment: Alignment.center,
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: Ms10Colors.surface,
         shape: BoxShape.circle,
       ),
       child: Text(initials,
-          style: const TextStyle(
+          style: TextStyle(
               color: Ms10Colors.textMuted, fontWeight: FontWeight.bold)),
     );
     if (p.photo.isEmpty) return fallback;

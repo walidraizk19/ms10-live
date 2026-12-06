@@ -222,7 +222,7 @@ class _CafCompetitionPageState extends State<CafCompetitionPage> {
     if (_failed) {
       return Center(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('تعذر تحميل المسابقة',
+          Text('تعذر تحميل المسابقة',
               style: TextStyle(color: Ms10Colors.textMuted)),
           const SizedBox(height: 12),
           TextButton(onPressed: _load, child: const Text('حاول تاني')),
@@ -231,15 +231,15 @@ class _CafCompetitionPageState extends State<CafCompetitionPage> {
     }
     final c = _c;
     if (c == null) {
-      return const Center(
+      return Center(
           child: CircularProgressIndicator(color: Ms10Colors.cyan));
     }
     if (c.fixtures.isEmpty && c.standings.isEmpty) {
       // 365 has nothing for this competition: say so, invent nothing.
       return Center(
         child: Padding(
-          padding: const EdgeInsets.all(28),
-          child: Column(mainAxisSize: MainAxisSize.min, children: const [
+          padding: EdgeInsets.all(28),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
             Icon(Icons.hourglass_empty, color: Ms10Colors.textFaint, size: 40),
             SizedBox(height: 14),
             Text('مفيش بيانات للمسابقة دي دلوقتي',
@@ -293,7 +293,7 @@ class _CafCompetitionPageState extends State<CafCompetitionPage> {
         kids.add(Padding(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 6),
           child: Text(day,
-              style: const TextStyle(
+              style: TextStyle(
                   color: Ms10Colors.textMuted,
                   fontSize: 12,
                   fontWeight: FontWeight.bold)),
@@ -351,12 +351,12 @@ class _CafCompetitionPageState extends State<CafCompetitionPage> {
                 const SizedBox(width: 4),
                 Text(f.minute.isNotEmpty ? f.minute : 'مباشر',
                     textDirection: TextDirection.ltr,
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 10, color: Ms10Colors.liveRed)),
               ])
             else
               Text(done ? 'انتهت' : '',
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 10, color: Ms10Colors.textFaint)),
           ]),
         ),
@@ -399,7 +399,7 @@ class _CafCompetitionPageState extends State<CafCompetitionPage> {
       kids.add(Padding(
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
         child: Text(g.name.isEmpty ? 'الترتيب' : _groupAr(g.name),
-            style: const TextStyle(
+            style: TextStyle(
                 color: Ms10Colors.cyan,
                 fontWeight: FontWeight.bold,
                 fontSize: 14)),
@@ -447,7 +447,7 @@ class _CafCompetitionPageState extends State<CafCompetitionPage> {
         padding: const EdgeInsets.fromLTRB(10, 10, 10, 6),
         child: Row(children: [
           _cell('#', 22),
-          const Expanded(
+          Expanded(
               child: Text('الفريق',
                   style: TextStyle(fontSize: 11.5, color: Ms10Colors.textFaint))),
           _cell('لعب', 28),
@@ -569,7 +569,7 @@ class _CafClubPageState extends State<CafClubPage> {
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
                     child: Text('$total لاعب',
-                        style: const TextStyle(
+                        style: TextStyle(
                             color: Ms10Colors.textMuted, fontSize: 12)),
                   ),
               ]),
@@ -587,7 +587,7 @@ class _CafClubPageState extends State<CafClubPage> {
         Padding(
           padding: const EdgeInsets.all(24),
           child: Column(children: [
-            const Text('تعذر تحميل قائمة اللاعبين',
+            Text('تعذر تحميل قائمة اللاعبين',
                 style: TextStyle(color: Ms10Colors.textMuted)),
             TextButton(onPressed: _load, child: const Text('حاول تاني')),
           ]),
@@ -595,7 +595,7 @@ class _CafClubPageState extends State<CafClubPage> {
       ];
     }
     if (groups == null) {
-      return const [
+      return [
         Padding(
             padding: EdgeInsets.all(30),
             child: Center(
@@ -603,7 +603,7 @@ class _CafClubPageState extends State<CafClubPage> {
       ];
     }
     if (groups.isEmpty) {
-      return const [
+      return [
         Padding(
           padding: EdgeInsets.all(28),
           child: Center(
@@ -632,9 +632,9 @@ class _CafClubPageState extends State<CafClubPage> {
       width: 38,
       height: 38,
       alignment: Alignment.center,
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
           color: Ms10Colors.surface, shape: BoxShape.circle),
-      child: const Icon(Icons.person, color: Ms10Colors.textFaint, size: 24),
+      child: Icon(Icons.person, color: Ms10Colors.textFaint, size: 24),
     );
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
@@ -671,7 +671,7 @@ class _CafClubPageState extends State<CafClubPage> {
           Padding(
             padding: const EdgeInsets.only(left: 8),
             child: Text('${p.age}',
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 11.5, color: Ms10Colors.textFaint)),
           ),
         const SizedBox(width: 10),
@@ -681,7 +681,7 @@ class _CafClubPageState extends State<CafClubPage> {
               (int.tryParse(p.jersey) ?? 0) > 0 ? p.jersey : '',
               textAlign: TextAlign.center,
               textDirection: TextDirection.ltr,
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.bold,
                   color: Ms10Colors.cyan)),

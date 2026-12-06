@@ -120,14 +120,14 @@ class _MatchesTabState extends State<MatchesTab>
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               IconButton(
-                icon: const Icon(Icons.chevron_right, color: Ms10Colors.cyan),
+                icon: Icon(Icons.chevron_right, color: Ms10Colors.cyan),
                 onPressed: () => _shift(-1),
               ),
               Text(_label,
                   style: const TextStyle(
                       fontSize: 16, fontWeight: FontWeight.bold)),
               IconButton(
-                icon: const Icon(Icons.chevron_left, color: Ms10Colors.cyan),
+                icon: Icon(Icons.chevron_left, color: Ms10Colors.cyan),
                 onPressed: () => _shift(1),
               ),
               if (_favTeam != null || _favLeagues.isNotEmpty)

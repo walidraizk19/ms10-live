@@ -136,7 +136,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         Text(title,
             style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
         const SizedBox(height: 6),
-        Text(sub, style: const TextStyle(color: Ms10Colors.textMuted)),
+        Text(sub, style: TextStyle(color: Ms10Colors.textMuted)),
         const SizedBox(height: 16),
       ],
     );
@@ -154,7 +154,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(2, 14, 2, 8),
                   child: Text(section.key,
-                      style: const TextStyle(
+                      style: TextStyle(
                           color: Ms10Colors.cyan,
                           fontWeight: FontWeight.bold,
                           fontSize: 14)),
@@ -298,7 +298,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           children: [
             TextButton(
               onPressed: _finish,
-              child: const Text('تخطي',
+              child: Text('تخطي',
                   style: TextStyle(color: Ms10Colors.textMuted)),
             ),
             const Spacer(),

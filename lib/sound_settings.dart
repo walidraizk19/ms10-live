@@ -68,11 +68,11 @@ class _SoundSettingsPageState extends State<SoundSettingsPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('أصوات الإشعارات')),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: Ms10Colors.cyan))
+          ? Center(child: CircularProgressIndicator(color: Ms10Colors.cyan))
           : ListView(
               padding: const EdgeInsets.symmetric(vertical: 8),
               children: [
-                const Padding(
+                Padding(
                   padding: EdgeInsets.fromLTRB(16, 8, 16, 12),
                   child: Text(
                     'كل نوع إشعار ليه صوته. اقفل اللي مش عايزه.',
@@ -87,15 +87,15 @@ class _SoundSettingsPageState extends State<SoundSettingsPage> {
                     title: Text(t.label,
                         style: const TextStyle(fontWeight: FontWeight.bold)),
                     subtitle: Text(t.hint,
-                        style: const TextStyle(color: Ms10Colors.textMuted)),
+                        style: TextStyle(color: Ms10Colors.textMuted)),
                     secondary: IconButton(
                       tooltip: 'تجربة الصوت',
-                      icon: const Icon(Icons.play_circle_outline,
+                      icon: Icon(Icons.play_circle_outline,
                           color: Ms10Colors.cyan),
                       onPressed: () => _test(t.id),
                     ),
                   ),
-                const Padding(
+                Padding(
                   padding: EdgeInsets.fromLTRB(16, 16, 16, 24),
                   child: Text(
                     'الصوت بيتشغل من التطبيق نفسه وقت وصول الإشعار، حتى لو التطبيق مقفول.',

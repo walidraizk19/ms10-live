@@ -43,7 +43,7 @@ class _TournamentsTabState extends State<TournamentsTab> {
   Widget _sectionTitle(String t) => Padding(
         padding: const EdgeInsets.fromLTRB(2, 8, 2, 8),
         child: Text(t,
-            style: const TextStyle(
+            style: TextStyle(
                 color: Ms10Colors.cyan,
                 fontWeight: FontWeight.bold,
                 fontSize: 14)),
@@ -53,7 +53,7 @@ class _TournamentsTabState extends State<TournamentsTab> {
     final comps = _egy;
     Widget body;
     if (comps == null && !_egyFailed) {
-      body = const Padding(
+      body = Padding(
           padding: EdgeInsets.all(24),
           child: Center(
               child: CircularProgressIndicator(color: Ms10Colors.cyan)));
@@ -61,7 +61,7 @@ class _TournamentsTabState extends State<TournamentsTab> {
       body = Padding(
         padding: const EdgeInsets.all(12),
         child: Row(children: [
-          const Expanded(
+          Expanded(
               child: Text('تعذر تحميل المسابقات المصرية',
                   style: TextStyle(color: Ms10Colors.textMuted))),
           TextButton(onPressed: _loadEgy, child: const Text('حاول تاني')),
@@ -161,7 +161,7 @@ class _EgyTile extends StatelessWidget {
                   textAlign: TextAlign.center,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                       color: Ms10Colors.textMuted, fontSize: 11)),
           ],
         ),

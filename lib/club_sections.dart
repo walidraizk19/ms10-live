@@ -50,7 +50,7 @@ class _ClubSquadPageState extends State<ClubSquadPage> {
     return Scaffold(
       appBar: AppBar(title: Text('فريق ${widget.name}')),
       body: _loading
-          ? const Center(
+          ? Center(
               child: CircularProgressIndicator(color: Ms10Colors.cyan))
           : _failed
               ? _note('تعذر تحميل الفريق')
@@ -72,7 +72,7 @@ class _ClubSquadPageState extends State<ClubSquadPage> {
   Widget _title(String t) => Padding(
         padding: const EdgeInsets.fromLTRB(16, 18, 16, 8),
         child: Text(t,
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w800,
                 color: Ms10Colors.textPrimary)),
@@ -91,7 +91,7 @@ class _ClubSquadPageState extends State<ClubSquadPage> {
           border: Border.all(color: Ms10Colors.border),
         ),
         child: Row(children: [
-          const Icon(Icons.sports_outlined, size: 18, color: Ms10Colors.cyan),
+          Icon(Icons.sports_outlined, size: 18, color: Ms10Colors.cyan),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -106,7 +106,7 @@ class _ClubSquadPageState extends State<ClubSquadPage> {
           ),
           if (s.coachName.isNotEmpty && s.coachNameAr.isNotEmpty)
             Text(s.coachName,
-                style: const TextStyle(
+                style: TextStyle(
                     color: Ms10Colors.textFaint, fontSize: 11)),
         ]),
       ),
@@ -142,7 +142,7 @@ class _ClubSquadPageState extends State<ClubSquadPage> {
             child: Text(p.jersey,
                 textAlign: TextAlign.center,
                 textDirection: TextDirection.ltr,
-                style: const TextStyle(
+                style: TextStyle(
                     color: Ms10Colors.textFaint,
                     fontSize: 12,
                     fontWeight: FontWeight.w700)),
@@ -152,7 +152,7 @@ class _ClubSquadPageState extends State<ClubSquadPage> {
             child: Text(p.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                     color: Ms10Colors.textPrimary,
                     fontSize: 13.5,
                     fontWeight: FontWeight.w600)),
@@ -160,7 +160,7 @@ class _ClubSquadPageState extends State<ClubSquadPage> {
           if (p.nat.isNotEmpty)
             Text(p.nat,
                 style:
-                    const TextStyle(color: Ms10Colors.textFaint, fontSize: 11)),
+                    TextStyle(color: Ms10Colors.textFaint, fontSize: 11)),
         ]),
       );
 
@@ -169,7 +169,7 @@ class _ClubSquadPageState extends State<ClubSquadPage> {
         alignment: Alignment.center,
         child: Text(
           name.isEmpty ? '?' : name.substring(0, 1).toUpperCase(),
-          style: const TextStyle(
+          style: TextStyle(
               color: Ms10Colors.textMuted,
               fontSize: 14,
               fontWeight: FontWeight.bold),
@@ -180,7 +180,7 @@ class _ClubSquadPageState extends State<ClubSquadPage> {
         padding: const EdgeInsets.all(28),
         child: Text(t,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Ms10Colors.textMuted)),
+            style: TextStyle(color: Ms10Colors.textMuted)),
       );
 }
 
@@ -241,7 +241,7 @@ class _ClubNewsPageState extends State<ClubNewsPage> {
     return Scaffold(
       appBar: AppBar(title: Text('أخبار ${widget.name}')),
       body: _loading
-          ? const Center(
+          ? Center(
               child: CircularProgressIndicator(color: Ms10Colors.cyan))
           : _failed
               ? _note('تعذر تحميل الأخبار')
@@ -277,7 +277,7 @@ class _ClubNewsPageState extends State<ClubNewsPage> {
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(n.title,
-                  style: const TextStyle(
+                  style: TextStyle(
                       color: Ms10Colors.textPrimary,
                       fontSize: 14,
                       height: 1.45,
@@ -285,13 +285,13 @@ class _ClubNewsPageState extends State<ClubNewsPage> {
               const SizedBox(height: 8),
               Row(children: [
                 Text(n.source,
-                    style: const TextStyle(
+                    style: TextStyle(
                         color: Ms10Colors.cyan,
                         fontSize: 11,
                         fontWeight: FontWeight.w700)),
                 const SizedBox(width: 8),
                 Text(_when(n.published),
-                    style: const TextStyle(
+                    style: TextStyle(
                         color: Ms10Colors.textFaint, fontSize: 11)),
               ]),
             ]),
@@ -303,6 +303,6 @@ class _ClubNewsPageState extends State<ClubNewsPage> {
         padding: const EdgeInsets.all(28),
         child: Text(t,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Ms10Colors.textMuted)),
+            style: TextStyle(color: Ms10Colors.textMuted)),
       );
 }

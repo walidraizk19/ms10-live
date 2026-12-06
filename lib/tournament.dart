@@ -174,7 +174,7 @@ class _TournamentMatchesState extends State<TournamentMatches>
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             IconButton(
-              icon: const Icon(Icons.chevron_right, color: Ms10Colors.cyan),
+              icon: Icon(Icons.chevron_right, color: Ms10Colors.cyan),
               onPressed: () {
                 setState(() => _date = _date.add(const Duration(days: -1)));
                 _load();
@@ -183,7 +183,7 @@ class _TournamentMatchesState extends State<TournamentMatches>
             Text(_label,
                 style: const TextStyle(fontWeight: FontWeight.bold)),
             IconButton(
-              icon: const Icon(Icons.chevron_left, color: Ms10Colors.cyan),
+              icon: Icon(Icons.chevron_left, color: Ms10Colors.cyan),
               onPressed: () {
                 setState(() => _date = _date.add(const Duration(days: 1)));
                 _load();
@@ -232,7 +232,7 @@ class TournamentStandings extends StatefulWidget {
   /// the screen is still the whole competition.
   final String initialGroup;
 
-  const TournamentStandings({super.key, required this.league, this.initialGroup = ''});
+  TournamentStandings({super.key, required this.league, this.initialGroup = ''});
 
   @override
   State<TournamentStandings> createState() => _TournamentStandingsState();
@@ -311,11 +311,11 @@ class _TournamentStandingsState extends State<TournamentStandings>
     super.build(context);
     if (_failed) return ErrorView(message: 'load', onRetry: _load);
     final groups = _groups;
-    if (groups == null) return const LoadingView();
+    if (groups == null) return LoadingView();
     if (groups.isEmpty) {
       return RefreshIndicator(
         onRefresh: _load,
-        child: ListView(children: const [
+        child: ListView(children: [
           SizedBox(height: 140),
           EmptyView(text: 'الترتيب مش متاح دلوقتي'),
         ]),
@@ -341,15 +341,15 @@ class _TournamentStandingsState extends State<TournamentStandings>
       child: ListView(children: [
         _header(),
         ...children,
-        const SizedBox(height: 16),
+        SizedBox(height: 16),
       ]),
     );
   }
 
   Widget _groupHeader(String name, {required bool isMatchGroup}) {
     return Container(
-      margin: const EdgeInsets.fromLTRB(12, 14, 12, 4),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      margin: EdgeInsets.fromLTRB(12, 14, 12, 4),
+      padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
         color: isMatchGroup
             ? Ms10Colors.gold.withValues(alpha: 0.10)
@@ -371,7 +371,7 @@ class _TournamentStandingsState extends State<TournamentStandings>
                       : Ms10Colors.textPrimary)),
         ),
         if (isMatchGroup)
-          const Text('مجموعة الماتش',
+          Text('مجموعة الماتش',
               style: TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.bold,
@@ -383,7 +383,7 @@ class _TournamentStandingsState extends State<TournamentStandings>
   Widget _row(StandingRow r, bool matchGroup) {
     final top = matchGroup && r.pos <= 2;
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+      margin: EdgeInsets.symmetric(horizontal: 12, vertical: 3),
       decoration: BoxDecoration(
         color: top
             ? Ms10Colors.cyan.withValues(alpha: 0.05)
@@ -395,13 +395,13 @@ class _TournamentStandingsState extends State<TournamentStandings>
                 : Ms10Colors.border),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        padding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         child: Row(
           children: [
             Container(
               width: 3.5,
               height: 20,
-              margin: const EdgeInsets.only(left: 6),
+              margin: EdgeInsets.only(left: 6),
               decoration: BoxDecoration(
                 gradient: top ? Ms10Colors.gradient : null,
                 color: top ? null : Ms10Colors.borderStrong,
@@ -422,11 +422,11 @@ class _TournamentStandingsState extends State<TournamentStandings>
                 url: EspnApi.standingCrest(r),
                 name: r.teamAr.isNotEmpty ? r.teamAr : r.team,
                 size: 24),
-            const SizedBox(width: 8),
+            SizedBox(width: 8),
             Expanded(
               child: Text(r.teamAr.isNotEmpty ? r.teamAr : r.team,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 13, fontWeight: FontWeight.w600)),
             ),
             _stat('${r.played}'),
@@ -438,7 +438,7 @@ class _TournamentStandingsState extends State<TournamentStandings>
               width: 34,
               child: Text('${r.points}',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontWeight: FontWeight.w800,
                       fontSize: 13,
                       color: Ms10Colors.gold)),
@@ -454,20 +454,20 @@ class _TournamentStandingsState extends State<TournamentStandings>
         child: Text(v,
             textAlign: TextAlign.center,
             style:
-                const TextStyle(fontSize: 12, color: Ms10Colors.textMuted)),
+                TextStyle(fontSize: 12, color: Ms10Colors.textMuted)),
       );
 
   Widget _header() {
-    const style = TextStyle(fontSize: 11, color: Ms10Colors.textMuted);
+    final style = TextStyle(fontSize: 11, color: Ms10Colors.textMuted);
     Widget h(String t, [double w = 26]) => SizedBox(
         width: w, child: Text(t, textAlign: TextAlign.center, style: style));
     return Padding(
-      padding: const EdgeInsets.fromLTRB(22, 8, 22, 2),
+      padding: EdgeInsets.fromLTRB(22, 8, 22, 2),
       child: Row(
         children: [
           h('#', 24),
-          const SizedBox(width: 32),
-          const Expanded(child: Text('الفريق', style: style)),
+          SizedBox(width: 32),
+          Expanded(child: Text('الفريق', style: style)),
           h('لعب'),
           h('فاز'),
           h('تعادل', 34),
@@ -556,7 +556,7 @@ class _TournamentNewsState extends State<TournamentNews>
                   [n.source, _ago(n.published)]
                       .where((s) => s.isNotEmpty)
                       .join(' • '),
-                  style: const TextStyle(
+                  style: TextStyle(
                       color: Ms10Colors.textMuted, fontSize: 12),
                 ),
               ),
@@ -627,7 +627,7 @@ class _EgyptLiveSectionState extends State<EgyptLiveSection>
     if (ms.isEmpty) {
       return RefreshIndicator(
         onRefresh: _load,
-        child: ListView(children: const [
+        child: ListView(children: [
           SizedBox(height: 140),
           EmptyView(text: 'مفيش ماتشات مباشرة دلوقتي'),
         ]),
@@ -639,7 +639,7 @@ class _EgyptLiveSectionState extends State<EgyptLiveSection>
         ...ms.map((m) => MatchCard(
             m: m,
             onTap: () => openMatchDetail(context, m))),
-        const SizedBox(height: 20),
+        SizedBox(height: 20),
       ]),
     );
   }
@@ -648,7 +648,7 @@ class _EgyptLiveSectionState extends State<EgyptLiveSection>
 /// Conference standings for basketball leagues (NBA/WNBA/NCAA).
 class BasketballStandingsSection extends StatefulWidget {
   final String slug;
-  const BasketballStandingsSection({super.key, required this.slug});
+  BasketballStandingsSection({super.key, required this.slug});
 
   @override
   State<BasketballStandingsSection> createState() =>
@@ -683,21 +683,21 @@ class _BasketballStandingsSectionState
   Widget build(BuildContext context) {
     if (_failed) return ErrorView(message: 'load', onRetry: _load);
     final sections = _sections;
-    if (sections == null) return const LoadingView();
+    if (sections == null) return LoadingView();
     if (sections.isEmpty) {
-      return const EmptyView(text: 'الترتيب مش متاح دلوقتي');
+      return EmptyView(text: 'الترتيب مش متاح دلوقتي');
     }
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(children: [
         for (final section in sections) ...[
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
+            padding: EdgeInsets.fromLTRB(14, 12, 14, 4),
             child: Text(
                 section.key
                     .replaceAll('Eastern Conference', 'المنطقة الشرقية')
                     .replaceAll('Western Conference', 'المنطقة الغربية'),
-                style: const TextStyle(
+                style: TextStyle(
                     color: Ms10Colors.cyan,
                     fontWeight: FontWeight.bold,
                     fontSize: 14)),
@@ -705,27 +705,27 @@ class _BasketballStandingsSectionState
           _headerRow(),
           for (final r in section.value)
             Container(
-              margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+              margin: EdgeInsets.symmetric(horizontal: 12, vertical: 3),
               decoration: BoxDecoration(
                 color: Ms10Colors.card,
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0x14FFFFFF)),
+                border: Border.all(color: Color(0x14FFFFFF)),
               ),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              padding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               child: Row(children: [
                 SizedBox(
                     width: 24,
                     child: Text('${r.seed}',
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontWeight: FontWeight.bold,
                             color: Ms10Colors.textMuted))),
                 TeamLogo(url: r.logo, name: r.team, size: 24),
-                const SizedBox(width: 8),
+                SizedBox(width: 8),
                 Expanded(
                     child: Text(r.team,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 13))),
+                        style: TextStyle(fontSize: 13))),
                 _cell('${r.wins}'),
                 _cell('${r.losses}'),
                 _cell(r.pct),
@@ -733,7 +733,7 @@ class _BasketballStandingsSectionState
               ]),
             ),
         ],
-        const SizedBox(height: 20),
+        SizedBox(height: 20),
       ]),
     );
   }
@@ -742,18 +742,18 @@ class _BasketballStandingsSectionState
       width: 34,
       child: Text(v,
           textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 12, color: Ms10Colors.textMuted)));
+          style: TextStyle(fontSize: 12, color: Ms10Colors.textMuted)));
 
   Widget _headerRow() {
-    const style = TextStyle(fontSize: 11, color: Ms10Colors.textMuted);
+    final style = TextStyle(fontSize: 11, color: Ms10Colors.textMuted);
     Widget h(String t, [double w = 34]) => SizedBox(
         width: w, child: Text(t, textAlign: TextAlign.center, style: style));
     return Padding(
-      padding: const EdgeInsets.fromLTRB(22, 4, 22, 0),
+      padding: EdgeInsets.fromLTRB(22, 4, 22, 0),
       child: Row(children: [
         h('#', 24),
-        const SizedBox(width: 32),
-        const Expanded(child: Text('الفريق', style: style)),
+        SizedBox(width: 32),
+        Expanded(child: Text('الفريق', style: style)),
         h('فاز'),
         h('خسر'),
         h('%'),

@@ -79,7 +79,7 @@ class _LiveDotState extends State<LiveDot> with SingleTickerProviderStateMixin {
       child: Container(
         width: 8,
         height: 8,
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: Ms10Colors.liveRed,
           shape: BoxShape.circle,
         ),
@@ -346,7 +346,7 @@ class MatchCard extends StatelessWidget {
                   match: m,
                   fallback: m.minute.isNotEmpty ? m.minute : 'مباشر',
                   frozen: isHalfTime(m),
-                  style: const TextStyle(
+                  style: TextStyle(
                       color: Ms10Colors.liveRed,
                       fontWeight: FontWeight.w800,
                       fontSize: 11.5),
@@ -360,7 +360,7 @@ class MatchCard extends StatelessWidget {
             // Forced left-to-right: in an Arabic paragraph the dash between
             // two digits reorders, which made "1 - 0" read as "0 - 1".
             textDirection: ui.TextDirection.ltr,
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w800,
                 letterSpacing: -0.5,
@@ -374,14 +374,14 @@ class MatchCard extends StatelessWidget {
           Text(
             '${m.homeScore} - ${m.awayScore}',
             textDirection: ui.TextDirection.ltr,
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w800,
                 letterSpacing: -0.5,
                 color: Ms10Colors.textPrimary),
           ),
           const SizedBox(height: 3),
-          const Text('انتهت',
+          Text('انتهت',
               style: TextStyle(
                   color: Ms10Colors.textFaint,
                   fontSize: 11,
@@ -392,14 +392,14 @@ class MatchCard extends StatelessWidget {
       center = Column(
         children: [
           Text(time,
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w800,
                   color: Ms10Colors.kickoff,
                   letterSpacing: -0.3)),
           const SizedBox(height: 3),
           Text(dateFmt,
-              style: const TextStyle(
+              style: TextStyle(
                   color: Ms10Colors.textFaint,
                   fontSize: 11,
                   fontWeight: FontWeight.w600)),
@@ -483,7 +483,7 @@ class LeagueHeader extends StatelessWidget {
               child: Image.network(
                 proxiedImageUrl(logo),
                 fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => const Icon(
+                errorBuilder: (_, __, ___) => Icon(
                     Icons.emoji_events,
                     size: 16,
                     color: Ms10Colors.textMuted),
@@ -502,7 +502,7 @@ class LeagueHeader extends StatelessWidget {
           const SizedBox(width: 9),
           Expanded(
             child: Text(title,
-                style: const TextStyle(
+                style: TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 14.5,
                     letterSpacing: -0.2,
@@ -517,7 +517,7 @@ class LeagueHeader extends StatelessWidget {
 class LoadingView extends StatelessWidget {
   const LoadingView({super.key});
   @override
-  Widget build(BuildContext context) => const Center(
+  Widget build(BuildContext context) => Center(
       child: CircularProgressIndicator(color: Ms10Colors.cyan));
 }
 
@@ -532,14 +532,14 @@ class ErrorView extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.wifi_off, color: Ms10Colors.textMuted, size: 40),
+          Icon(Icons.wifi_off, color: Ms10Colors.textMuted, size: 40),
           const SizedBox(height: 10),
-          const Text('حصلت مشكلة في تحميل البيانات',
+          Text('حصلت مشكلة في تحميل البيانات',
               style: TextStyle(color: Ms10Colors.textMuted)),
           const SizedBox(height: 10),
           TextButton(
             onPressed: onRetry,
-            child: const Text('حاول تاني',
+            child: Text('حاول تاني',
                 style: TextStyle(color: Ms10Colors.cyan)),
           ),
         ],
@@ -554,5 +554,5 @@ class EmptyView extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Center(
       child:
-          Text(text, style: const TextStyle(color: Ms10Colors.textMuted)));
+          Text(text, style: TextStyle(color: Ms10Colors.textMuted)));
 }

@@ -3,12 +3,23 @@ import 'models.dart';
 
 class Prefs {
   static const _kOnboarded = 'onboarded';
+  static const _kTheme = 'theme_id';
   static const _kLeagues = 'favorite_leagues';
   static const _kTeamId = 'fav_team_id';
   static const _kTeamName = 'fav_team_name';
   static const _kTeamNameAr = 'fav_team_name_ar';
   static const _kTeamLogo = 'fav_team_logo';
   static const _kTeamLeague = 'fav_team_league';
+
+  static Future<String?> themeId() async {
+    final p = await SharedPreferences.getInstance();
+    return p.getString(_kTheme);
+  }
+
+  static Future<void> setThemeId(String id) async {
+    final p = await SharedPreferences.getInstance();
+    await p.setString(_kTheme, id);
+  }
 
   static Future<bool> isOnboarded() async {
     final p = await SharedPreferences.getInstance();

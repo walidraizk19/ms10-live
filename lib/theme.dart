@@ -246,7 +246,7 @@ ThemeData buildMs10Theme() {
   final base = ThemeData.dark(useMaterial3: true);
   return base.copyWith(
     scaffoldBackgroundColor: Ms10Colors.bg,
-    colorScheme: const ColorScheme.dark(
+    colorScheme: ColorScheme.dark(
       primary: Ms10Colors.gold,
       secondary: Ms10Colors.goldDeep,
       surface: Ms10Colors.surface,
@@ -269,7 +269,7 @@ ThemeData buildMs10Theme() {
             height: 1.3,
           ),
         ),
-    appBarTheme: const AppBarTheme(
+    appBarTheme: AppBarTheme(
       backgroundColor: Ms10Colors.bg,
       elevation: 0,
       scrolledUnderElevation: 0,
@@ -288,10 +288,10 @@ ThemeData buildMs10Theme() {
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        side: const BorderSide(color: Ms10Colors.border),
+        side: BorderSide(color: Ms10Colors.border),
       ),
     ),
-    tabBarTheme: const TabBarThemeData(
+    tabBarTheme: TabBarThemeData(
       labelColor: Ms10Colors.gold,
       unselectedLabelColor: Ms10Colors.textMuted,
       labelStyle: TextStyle(
@@ -304,7 +304,7 @@ ThemeData buildMs10Theme() {
       ),
       dividerColor: Ms10Colors.border,
     ),
-    bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+    bottomNavigationBarTheme: BottomNavigationBarThemeData(
       backgroundColor: Ms10Colors.surface,
       selectedItemColor: Ms10Colors.gold,
       unselectedItemColor: Ms10Colors.textFaint,

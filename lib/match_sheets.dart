@@ -58,7 +58,7 @@ class H2HMeetingsPage extends StatelessWidget {
       backgroundColor: Ms10Colors.bg,
       appBar: AppBar(title: const Text('المواجهات السابقة')),
       body: rows.isEmpty
-          ? const Center(
+          ? Center(
               child: Padding(
                 padding: EdgeInsets.all(24),
                 child: Text('مفيش مواجهات سابقة مسجلة بينهم',
@@ -70,7 +70,7 @@ class H2HMeetingsPage extends StatelessWidget {
               children: [
                 Text('$homeAr × $awayAr',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
+                    style: TextStyle(
                         color: Ms10Colors.textMuted,
                         fontSize: 12.5,
                         fontWeight: FontWeight.bold)),
@@ -82,7 +82,7 @@ class H2HMeetingsPage extends StatelessWidget {
                     child: Text(
                         'المصدر رجع ${rows.length} مواجهات بس، مفيش غيرهم مسجل',
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
+                        style: TextStyle(
                             color: Ms10Colors.textFaint, fontSize: 11.5)),
                   ),
               ],
@@ -117,13 +117,13 @@ class H2HMeetingsPage extends StatelessWidget {
         Row(children: [
           Text(date,
               style:
-                  const TextStyle(color: Ms10Colors.textMuted, fontSize: 11)),
+                  TextStyle(color: Ms10Colors.textMuted, fontSize: 11)),
           const SizedBox(width: 8),
           Expanded(
             child: Text(g.leagueAr,
                 textAlign: TextAlign.end,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                     color: Ms10Colors.textMuted, fontSize: 11)),
           ),
         ]),
@@ -149,7 +149,7 @@ class H2HMeetingsPage extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10),
               child: Text('${g.homeScore} - ${g.awayScore}',
-                  style: const TextStyle(
+                  style: TextStyle(
                       color: Ms10Colors.cyan, fontWeight: FontWeight.bold)),
             ),
             Expanded(
@@ -170,7 +170,7 @@ class H2HMeetingsPage extends StatelessWidget {
           Center(
             child: Text(caption,
                 style:
-                    const TextStyle(color: Ms10Colors.textFaint, fontSize: 10)),
+                    TextStyle(color: Ms10Colors.textFaint, fontSize: 10)),
           ),
         ],
       ]),

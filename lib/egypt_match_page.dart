@@ -53,13 +53,13 @@ class _EgyptMatchPageState extends State<EgyptMatchPage> {
             _header(),
             if (_failed)
               _card(Column(children: [
-                const Text('تعذر تحميل تفاصيل الماتش',
+                Text('تعذر تحميل تفاصيل الماتش',
                     style: TextStyle(color: Ms10Colors.textMuted)),
                 const SizedBox(height: 8),
                 TextButton(onPressed: _load, child: const Text('حاول تاني')),
               ]))
             else if (_match == null)
-              const Padding(
+              Padding(
                   padding: EdgeInsets.all(32),
                   child: Center(
                       child: CircularProgressIndicator(color: Ms10Colors.cyan)))
@@ -94,7 +94,7 @@ class _EgyptMatchPageState extends State<EgyptMatchPage> {
       child: Column(children: [
         Text(
           _dateLine(f.date),
-          style: const TextStyle(color: Ms10Colors.textMuted, fontSize: 11.5),
+          style: TextStyle(color: Ms10Colors.textMuted, fontSize: 11.5),
         ),
         const SizedBox(height: 10),
         Row(children: [
@@ -167,7 +167,7 @@ class _EgyptMatchPageState extends State<EgyptMatchPage> {
   Widget _title(String t) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: Text(t,
-            style: const TextStyle(
+            style: TextStyle(
                 color: Ms10Colors.cyan,
                 fontWeight: FontWeight.bold,
                 fontSize: 14)),
@@ -201,7 +201,7 @@ class _EgyptMatchPageState extends State<EgyptMatchPage> {
         SizedBox(
           width: 34,
           child: Text(e.minute,
-              style: const TextStyle(
+              style: TextStyle(
                   color: Ms10Colors.textMuted, fontSize: 11.5)),
         ),
         Icon(icon, size: 15, color: color),
@@ -215,7 +215,7 @@ class _EgyptMatchPageState extends State<EgyptMatchPage> {
           const SizedBox(width: 6),
           Text(e.score,
               textDirection: TextDirection.ltr,
-              style: const TextStyle(
+              style: TextStyle(
                   color: Ms10Colors.textMuted, fontSize: 11.5)),
         ],
         if (label.isEmpty) const SizedBox.shrink(),
@@ -228,10 +228,10 @@ class _EgyptMatchPageState extends State<EgyptMatchPage> {
   Widget _lineupsCard(EgyMatch m) {
     if (!m.hasLineups) {
       return _card(Column(children: [
-        const Icon(Icons.groups_outlined,
+        Icon(Icons.groups_outlined,
             color: Ms10Colors.textMuted, size: 32),
         const SizedBox(height: 8),
-        const Text('التشكيلة مش متاحة للماتش ده',
+        Text('التشكيلة مش متاحة للماتش ده',
             textAlign: TextAlign.center,
             style: TextStyle(color: Ms10Colors.textMuted)),
         const SizedBox(height: 4),
@@ -240,7 +240,7 @@ class _EgyptMatchPageState extends State<EgyptMatchPage> {
               ? 'بتتأكد قبل الماتش بحوالي ساعة'
               : 'كورة بلس مابتغطيش تشكيلة الماتش ده',
           textAlign: TextAlign.center,
-          style: const TextStyle(color: Ms10Colors.textFaint, fontSize: 11.5),
+          style: TextStyle(color: Ms10Colors.textFaint, fontSize: 11.5),
         ),
       ]));
     }
@@ -289,21 +289,21 @@ class _EgyptMatchPageState extends State<EgyptMatchPage> {
                 child: Text(p.name, style: const TextStyle(fontSize: 12.5))),
             if (p.position.isNotEmpty)
               Text(p.position,
-                  style: const TextStyle(
+                  style: TextStyle(
                       color: Ms10Colors.textMuted, fontSize: 10.5)),
             const SizedBox(width: 8),
             SizedBox(
               width: 22,
               child: Text(p.number,
                   textAlign: TextAlign.right,
-                  style: const TextStyle(
+                  style: TextStyle(
                       color: Ms10Colors.textMuted, fontSize: 11.5)),
             ),
           ]),
         ),
       if (subs.isNotEmpty) ...[
         const SizedBox(height: 10),
-        const Text('البدلاء',
+        Text('البدلاء',
             style: TextStyle(
                 color: Ms10Colors.textMuted,
                 fontSize: 12,
@@ -317,13 +317,13 @@ class _EgyptMatchPageState extends State<EgyptMatchPage> {
               const SizedBox(width: 8),
               Expanded(
                   child: Text(p.name,
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 12, color: Ms10Colors.textPrimary))),
               SizedBox(
                 width: 22,
                 child: Text(p.number,
                     textAlign: TextAlign.right,
-                    style: const TextStyle(
+                    style: TextStyle(
                         color: Ms10Colors.textFaint, fontSize: 11)),
               ),
             ]),
@@ -361,7 +361,7 @@ class _EgyptMatchPageState extends State<EgyptMatchPage> {
   // ------------------------------------------------------------ venue, h2h
 
   Widget _venueCard(String venue) => _card(Row(children: [
-        const Icon(Icons.stadium_outlined, size: 16, color: Ms10Colors.cyan),
+        Icon(Icons.stadium_outlined, size: 16, color: Ms10Colors.cyan),
         const SizedBox(width: 8),
         Expanded(child: Text(venue, style: const TextStyle(fontSize: 12.5))),
       ]));
@@ -377,7 +377,7 @@ class _EgyptMatchPageState extends State<EgyptMatchPage> {
             SizedBox(
               width: 74,
               child: Text(g.date,
-                  style: const TextStyle(
+                  style: TextStyle(
                       color: Ms10Colors.textFaint, fontSize: 10.5)),
             ),
             Expanded(

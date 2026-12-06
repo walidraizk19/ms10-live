@@ -26,10 +26,22 @@ import 'matches_tab.dart';
 import 'news_tab.dart';
 import 'standings_tab.dart';
 import 'tennis.dart';
+import 'theme_settings.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   NotificationsService.init();
+  // The chosen theme has to be in place before the first frame, otherwise the
+  // app flashes gold and then repaints into the user's palette.
+  final qp = Uri.base.queryParameters['theme'];
+  if (qp != null && ms10Palettes.containsKey(qp)) {
+    ms10ThemeId.value = qp; // QA: ?theme=<id> opens the app in that palette
+  } else {
+    final saved = await Prefs.themeId();
+    if (saved != null && ms10Palettes.containsKey(saved)) {
+      ms10ThemeId.value = saved;
+    }
+  }
   runApp(const Ms10LiveApp());
 }
 
@@ -38,7 +50,10 @@ class Ms10LiveApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return ValueListenableBuilder<String>(
+      valueListenable: ms10ThemeId,
+      builder: (context, themeId, _) => MaterialApp(
+      key: ValueKey('ms10-$themeId'),
       title: 'MS10 Live',
       debugShowCheckedModeBanner: false,
       theme: buildMs10Theme(),
@@ -50,6 +65,7 @@ class Ms10LiveApp extends StatelessWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       home: const HomeShell(),
+      ),
     );
   }
 }
@@ -201,6 +217,13 @@ class _HomeShellState extends State<HomeShell> {
                   awayEn: qp['away'] ?? 'Real Betis',
                   games: d?.h2hGames ?? const [],
                 )));
+      });
+    }
+    if (Uri.base.queryParameters['demo'] == 'theme') {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => const ThemeSettingsPage()));
       });
     }
     if (Uri.base.queryParameters['demo'] == 'table') {
@@ -356,7 +379,7 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     final onboarded = _onboarded;
     if (onboarded == null) {
-      return const Scaffold(
+      return Scaffold(
           body: Center(
               child: CircularProgressIndicator(color: Ms10Colors.cyan)));
     }
@@ -399,30 +422,42 @@ class _HomeShellState extends State<HomeShell> {
         actions: [
           IconButton(
             tooltip: 'ابحث عن نادي',
-            icon: const Icon(Icons.search, color: Ms10Colors.textMuted),
+            icon: Icon(Icons.search, color: Ms10Colors.textMuted),
             onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const SearchPage())),
           ),
           IconButton(
             tooltip: 'أصوات الإشعارات',
-            icon: const Icon(Icons.notifications_active_outlined,
+            icon: Icon(Icons.notifications_active_outlined,
                 color: Ms10Colors.textMuted),
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                 builder: (_) => const SoundSettingsPage())),
           ),
           PopupMenuButton<String>(
-            icon: const Icon(Icons.more_vert, color: Ms10Colors.textMuted),
+            icon: Icon(Icons.more_vert, color: Ms10Colors.textMuted),
             tooltip: 'المزيد',
             onSelected: (v) {
               if (v == 'prefs') setState(() => _editingPrefs = true);
+              if (v == 'theme') {
+                Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => const ThemeSettingsPage()));
+              }
             },
-            itemBuilder: (_) => const [
+            itemBuilder: (_) => [
               PopupMenuItem(
                 value: 'prefs',
                 child: Row(children: [
                   Icon(Icons.tune, size: 18, color: Ms10Colors.cyan),
                   SizedBox(width: 8),
                   Text('تعديل الفريق والبطولات'),
+                ]),
+              ),
+              PopupMenuItem(
+                value: 'theme',
+                child: Row(children: [
+                  Icon(Icons.palette_outlined, size: 18, color: Ms10Colors.cyan),
+                  SizedBox(width: 8),
+                  Text('المظهر'),
                 ]),
               ),
             ],
