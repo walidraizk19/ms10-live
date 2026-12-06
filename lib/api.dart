@@ -1220,12 +1220,111 @@ class ClubHit {
   });
 }
 
+class EgyFixture {
+  final String id;
+  final DateTime date;
+  final String state; // pre, in, post
+  final String homeName, homeLogo, homeScore;
+  final String awayName, awayLogo, awayScore;
+  const EgyFixture({
+    required this.id,
+    required this.date,
+    required this.state,
+    required this.homeName,
+    required this.homeLogo,
+    required this.homeScore,
+    required this.awayName,
+    required this.awayLogo,
+    required this.awayScore,
+  });
+
+  String get timeLabel {
+    final d = date.toLocal();
+    final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
+    final m = d.minute.toString().padLeft(2, '0');
+    return '$h:$m ${d.hour < 12 ? 'ص' : 'م'}';
+  }
+}
+
+/// One Egyptian competition: its own logo, the name to show, koraplus's own
+/// label when that differs, and the fixtures it carries.
+class EgyCompetition {
+  final String cid;
+  final String title;
+  final String subtitle;
+  final String tier;
+  final String logo;
+  final List<EgyFixture> fixtures;
+  const EgyCompetition({
+    required this.cid,
+    required this.title,
+    required this.subtitle,
+    required this.tier,
+    required this.logo,
+    required this.fixtures,
+  });
+}
+
 class ClubBio {
   /// The article's own title. Empty when the source has none (the caller then
   /// shows the club's name instead).
   final String title;
   final String text;
   const ClubBio({this.title = '', required this.text});
+}
+
+class EgyptApi {
+  /// Egyptian competitions from koraplus through our server. The server maps
+  /// the top flight to "الدوري المصري" and keeps koraplus's own label as the
+  /// subtitle, and serves every logo through our own image route.
+  static Future<List<EgyCompetition>> competitions() async {
+    final res = await http
+        .get(Uri.parse('$kServerBase/api/egy/competitions'))
+        .timeout(const Duration(seconds: 45));
+    if (res.statusCode != 200) {
+      throw ApiException('egyCompetitions: HTTP ${res.statusCode}');
+    }
+    final data = json.decode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+    final out = <EgyCompetition>[];
+    for (final it in (data['competitions'] as List? ?? const [])) {
+      final m = it as Map<String, dynamic>;
+      final fixtures = <EgyFixture>[];
+      for (final e in (m['events'] as List? ?? const [])) {
+        final ev = e as Map<String, dynamic>;
+        final home = (ev['home'] as Map?) ?? const {};
+        final away = (ev['away'] as Map?) ?? const {};
+        final when = DateTime.tryParse((ev['date'] ?? '').toString());
+        if (when == null) continue;
+        fixtures.add(EgyFixture(
+          id: (ev['id'] ?? '').toString(),
+          date: when,
+          state: (ev['state'] ?? 'pre').toString(),
+          homeName: (home['name'] ?? '').toString(),
+          homeLogo: _proxied((home['logo'] ?? '').toString()),
+          homeScore: (home['score'] ?? '').toString(),
+          awayName: (away['name'] ?? '').toString(),
+          awayLogo: _proxied((away['logo'] ?? '').toString()),
+          awayScore: (away['score'] ?? '').toString(),
+        ));
+      }
+      out.add(EgyCompetition(
+        cid: (m['cid'] ?? '').toString(),
+        title: (m['title'] ?? m['name'] ?? '').toString(),
+        subtitle: (m['subtitle'] ?? '').toString(),
+        tier: (m['tier'] ?? '').toString(),
+        logo: (m['logo'] ?? '').toString(),
+        fixtures: fixtures,
+      ));
+    }
+    return out;
+  }
+
+  /// koraplus team logos go through our image proxy, never hotlinked.
+  static String _proxied(String url) {
+    if (url.isEmpty) return '';
+    if (url.startsWith(kServerBase)) return url;
+    return '$kServerBase/api/img?u=${Uri.encodeQueryComponent(url)}';
+  }
 }
 
 class ClubApi {

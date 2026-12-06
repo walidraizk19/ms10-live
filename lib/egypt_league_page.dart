@@ -1,0 +1,239 @@
+import 'package:flutter/material.dart';
+
+import 'api.dart';
+import 'theme.dart';
+
+/// The Egyptian league and its competitions, from koraplus through our server.
+/// One section per competition: its own logo, its real name (with koraplus's
+/// label underneath when the sponsor name differs), and its fixtures.
+class EgyptLeaguePage extends StatefulWidget {
+  const EgyptLeaguePage({super.key});
+  @override
+  State<EgyptLeaguePage> createState() => _EgyptLeaguePageState();
+}
+
+class _EgyptLeaguePageState extends State<EgyptLeaguePage> {
+  List<EgyCompetition>? _comps;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final cs = await EgyptApi.competitions();
+      if (!mounted) return;
+      setState(() {
+        _comps = cs;
+        _failed = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _failed = _comps == null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('الدوري المصري')),
+      body: _body(),
+    );
+  }
+
+  Widget _body() {
+    if (_failed) {
+      return Center(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('تعذر تحميل المسابقات المصرية',
+              style: TextStyle(color: Ms10Colors.textMuted)),
+          const SizedBox(height: 12),
+          TextButton(onPressed: _load, child: const Text('حاول تاني')),
+        ]),
+      );
+    }
+    final comps = _comps;
+    if (comps == null) {
+      return const Center(
+          child: CircularProgressIndicator(color: Ms10Colors.cyan));
+    }
+    if (comps.isEmpty) {
+      return const Center(
+          child: Text('مفيش مسابقات مصرية متاحة دلوقتي',
+              style: TextStyle(color: Ms10Colors.textMuted)));
+    }
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.only(bottom: 24),
+        children: [
+          for (final c in comps) ..._section(c),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _section(EgyCompetition c) {
+    final out = <Widget>[_header(c)];
+    if (c.fixtures.isEmpty) {
+      out.add(Padding(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 18),
+        child: Text('مفيش مباريات في الفترة الحالية',
+            style: TextStyle(color: Ms10Colors.textFaint, fontSize: 12)),
+      ));
+      return out;
+    }
+    String? lastDay;
+    for (final f in c.fixtures) {
+      final day = _dayLabel(f.date);
+      if (day != lastDay) {
+        out.add(Padding(
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 6),
+          child: Text(day,
+              style: const TextStyle(
+                  color: Ms10Colors.textMuted,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold)),
+        ));
+        lastDay = day;
+      }
+      out.add(_fixtureRow(f));
+    }
+    return out;
+  }
+
+  Widget _header(EgyCompetition c) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 14, 12, 6),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Ms10Colors.card,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Ms10Colors.borderStrong),
+      ),
+      child: Row(children: [
+        SizedBox(
+          width: 44,
+          height: 44,
+          child: c.logo.isEmpty
+              ? const Icon(Icons.emoji_events, color: Ms10Colors.textFaint)
+              : Image.network(c.logo,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) =>
+                      const Icon(Icons.emoji_events, color: Ms10Colors.textFaint)),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(c.title,
+                style: const TextStyle(
+                    fontSize: 16, fontWeight: FontWeight.bold)),
+            if (c.subtitle.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(c.subtitle,
+                    style: const TextStyle(
+                        fontSize: 11.5, color: Ms10Colors.textMuted)),
+              ),
+          ]),
+        ),
+        if (c.tier.isNotEmpty)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: Ms10Colors.surface,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: Ms10Colors.borderStrong),
+            ),
+            child: Text(c.tier,
+                style: const TextStyle(
+                    fontSize: 10.5, color: Ms10Colors.textMuted)),
+          ),
+      ]),
+    );
+  }
+
+  Widget _fixtureRow(EgyFixture f) {
+    final live = f.state == 'in';
+    final done = f.state == 'post';
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: Ms10Colors.card,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+            color: live ? Ms10Colors.liveRed.withValues(alpha: 0.5) : Ms10Colors.border),
+      ),
+      child: Row(children: [
+        Expanded(child: _team(f.homeName, f.homeLogo, right: true)),
+        SizedBox(
+          width: 76,
+          child: Column(children: [
+            Text(
+              done || live ? '${f.homeScore} - ${f.awayScore}' : f.timeLabel,
+              style: TextStyle(
+                fontSize: done || live ? 15 : 13,
+                fontWeight: FontWeight.bold,
+                color: live
+                    ? Ms10Colors.liveRed
+                    : (done ? Ms10Colors.textPrimary : Ms10Colors.cyan),
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              live ? 'مباشر' : (done ? 'انتهت' : ''),
+              style: TextStyle(
+                  fontSize: 10,
+                  color: live ? Ms10Colors.liveRed : Ms10Colors.textFaint),
+            ),
+          ]),
+        ),
+        Expanded(child: _team(f.awayName, f.awayLogo, right: false)),
+      ]),
+    );
+  }
+
+  Widget _team(String name, String logo, {required bool right}) {
+    final pic = SizedBox(
+      width: 22,
+      height: 22,
+      child: logo.isEmpty
+          ? const SizedBox.shrink()
+          : Image.network(logo,
+              fit: BoxFit.contain,
+              errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+    );
+    final label = Expanded(
+      child: Text(name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: right ? TextAlign.right : TextAlign.left,
+          style: const TextStyle(fontSize: 13)),
+    );
+    return Row(
+      children: right
+          ? [label, const SizedBox(width: 6), pic]
+          : [pic, const SizedBox(width: 6), label],
+    );
+  }
+
+  static const _months = [
+    'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+    'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'
+  ];
+
+  String _dayLabel(DateTime utc) {
+    final d = utc.toLocal();
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(d.year, d.month, d.day);
+    if (day == today) return 'النهاردة';
+    if (day == today.add(const Duration(days: 1))) return 'بكرة';
+    if (day == today.subtract(const Duration(days: 1))) return 'إمبارح';
+    return '${d.day} ${_months[d.month - 1]}';
+  }
+}

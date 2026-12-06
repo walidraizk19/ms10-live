@@ -9,6 +9,7 @@ import 'prefs.dart';
 import 'sound_settings.dart';
 import 'search_page.dart';
 import 'club_page.dart';
+import 'egypt_league_page.dart';
 import 'onboarding.dart';
 import 'detail.dart';
 import 'basketball_detail.dart';
@@ -106,6 +107,13 @@ class _HomeShellState extends State<HomeShell> {
               builder: (_) =>
                   MatchDetailPage(initialTab: tabIdx, match: dm)));
         }
+      });
+    }
+    if (Uri.base.queryParameters['demo'] == 'egypt') {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const EgyptLeaguePage()));
       });
     }
     if (Uri.base.queryParameters['demo'] == 'club') {
@@ -250,6 +258,12 @@ class _HomeShellState extends State<HomeShell> {
           ),
         ),
         actions: [
+          IconButton(
+            tooltip: 'الدوري المصري',
+            icon: const Icon(Icons.flag_outlined, color: Ms10Colors.textMuted),
+            onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const EgyptLeaguePage())),
+          ),
           IconButton(
             tooltip: 'ابحث عن نادي',
             icon: const Icon(Icons.search, color: Ms10Colors.textMuted),
