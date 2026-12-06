@@ -1017,13 +1017,13 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
                 style: TextStyle(
                     color: Ms10Colors.textMuted, fontSize: 11))),
       ]),
-      const Divider(color: Colors.white10),
+      Divider(color: Ms10Colors.border),
       row('فاز الماتش', hs.wins, hs.games, as_.wins, as_.games),
       row('الاتنين سجّلوا', hs.btts, hs.games, as_.btts, as_.games),
       row('أكتر من 2.5 جون', hs.over25, hs.games, as_.over25, as_.games),
       row('فاز أو تعادل', hs.winOrDraw, hs.games, as_.winOrDraw, as_.games),
       row('شباك نضيفة', hs.cleanSheets, hs.games, as_.cleanSheets, as_.games),
-      const Divider(color: Colors.white10),
+      Divider(color: Ms10Colors.border),
       const _SectionTitle('متوسط الأهداف'),
       avgRow('سجّل', hs.goalsForAvg, as_.goalsForAvg),
       avgRow('استقبل', hs.goalsAgainstAvg, as_.goalsAgainstAvg),
@@ -1363,7 +1363,7 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(color: Ms10Colors.textPrimary))),
         ]),
-        const Divider(color: Colors.white10, height: 14),
+        Divider(color: Ms10Colors.border, height: 14),
       ]),
     );
   }
@@ -1436,7 +1436,7 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
                     fontWeight: FontWeight.bold)),
           ),
         ]),
-        const Divider(color: Colors.white10, height: 14),
+        Divider(color: Ms10Colors.border, height: 14),
       ]),
     );
   }
@@ -1527,7 +1527,7 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
           gradient: selected ? Ms10Colors.gradient : null,
           color: selected ? null : Ms10Colors.surface,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: Colors.white10),
+          border: Border.all(color: Ms10Colors.border),
         ),
         child: Text(label,
             overflow: TextOverflow.ellipsis,

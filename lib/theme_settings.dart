@@ -51,13 +51,25 @@ class ThemeSettingsPage extends StatelessWidget {
               width: selected ? 1.6 : 1),
         ),
         child: Row(children: [
+          // Two-tone swatch: the palette's surface as the tile, its accent as
+          // the dot, so a light theme reads as light instead of as a dark dot.
           Container(
             width: 34,
             height: 34,
+            alignment: Alignment.center,
             decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: p.gradient,
+              color: p.surface,
+              borderRadius: BorderRadius.circular(10),
               border: Border.all(color: p.borderStrong),
+            ),
+            child: Container(
+              width: 18,
+              height: 18,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: p.accent,
+                border: Border.all(color: p.borderStrong.withValues(alpha: 0.5)),
+              ),
             ),
           ),
           const SizedBox(width: 12),
@@ -68,11 +80,13 @@ class ThemeSettingsPage extends StatelessWidget {
                       color: Ms10Colors.textPrimary,
                       fontWeight: FontWeight.w700,
                       fontSize: 15)),
-              const SizedBox(height: 2),
-              Text(
-                p.id == 'gold' ? 'الافتراضي' : p.id,
-                style: TextStyle(color: Ms10Colors.textFaint, fontSize: 11),
-              ),
+              if (p.id == 'gold') ...[
+                const SizedBox(height: 2),
+                Text(
+                  'الافتراضي',
+                  style: TextStyle(color: Ms10Colors.textFaint, fontSize: 11),
+                ),
+              ],
             ]),
           ),
           if (selected)

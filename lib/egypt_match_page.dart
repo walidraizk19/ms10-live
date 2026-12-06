@@ -108,8 +108,8 @@ class _EgyptMatchPageState extends State<EgyptMatchPage> {
               Text(
                 done || live ? '${f.homeScore} - ${f.awayScore}' : f.timeLabel,
                 textDirection: TextDirection.ltr,
-                style: const TextStyle(
-                    color: Colors.white,
+                style: TextStyle(
+                    color: Ms10Colors.textPrimary,
                     fontSize: 22,
                     fontWeight: FontWeight.bold),
               ),
@@ -137,8 +137,10 @@ class _EgyptMatchPageState extends State<EgyptMatchPage> {
           textAlign: TextAlign.center,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-              color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12.5)),
+          style: TextStyle(
+              color: Ms10Colors.textPrimary,
+              fontWeight: FontWeight.bold,
+              fontSize: 12.5)),
     ]);
   }
 

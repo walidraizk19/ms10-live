@@ -373,14 +373,22 @@ class _ClubPageState extends State<ClubPage> with SingleTickerProviderStateMixin
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
       child: Row(children: [
-        SizedBox(
-          width: 20,
-          height: 20,
-          child: logo.isEmpty
-              ? const SizedBox.shrink()
-              : Image.network(logo,
-                  errorBuilder: (_, __, ___) => const SizedBox.shrink()),
-        ),
+        if (logo.isEmpty)
+          const SizedBox.shrink()
+        else
+          // Competition crests are drawn for white backgrounds; give them the
+          // same themed chip the league headers use.
+          Container(
+            width: 24,
+            height: 24,
+            padding: const EdgeInsets.all(2),
+            decoration: BoxDecoration(
+              color: Ms10Colors.crestTile,
+              borderRadius: BorderRadius.circular(7),
+            ),
+            child: Image.network(logo,
+                errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+          ),
         const SizedBox(width: 8),
         Expanded(
           child: Text(leagueNameAr(slug),

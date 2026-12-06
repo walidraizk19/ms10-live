@@ -144,7 +144,7 @@ class _EgyTile extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.06),
+                color: Ms10Colors.textPrimary.withValues(alpha: 0.06),
                 shape: BoxShape.circle,
               ),
               child: TeamLogo(url: comp.logo, name: comp.title, size: 44),
@@ -197,7 +197,7 @@ class _LeagueTile extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.06),
+                color: Ms10Colors.textPrimary.withValues(alpha: 0.06),
                 shape: BoxShape.circle,
               ),
               child: TeamLogo(url: league.logoUrl, name: league.nameAr, size: 44),
@@ -242,7 +242,7 @@ class _CafTile extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.06),
+                color: Ms10Colors.textPrimary.withValues(alpha: 0.06),
                 shape: BoxShape.circle,
               ),
               child: TeamLogo(url: cafLogo(id), name: name, size: 44),

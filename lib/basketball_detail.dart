@@ -670,8 +670,9 @@ class _BasketballDetailPageState extends State<BasketballDetailPage> {
         Expanded(
             child: Text('${r.seed}',
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                    color: Colors.white70, fontSize: 12))),
+                style: TextStyle(
+                    color: highlight ? Colors.white70 : Ms10Colors.textMuted,
+                    fontSize: 12))),
         Expanded(
           flex: 4,
           child: Row(children: [

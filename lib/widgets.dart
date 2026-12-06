@@ -24,7 +24,17 @@ class TeamLogo extends StatelessWidget {
   final String? url;
   final String name;
   final double size;
-  const TeamLogo({super.key, this.url, required this.name, this.size = 30});
+  /// Competition crests are drawn for white backgrounds and disappear on a
+  /// light surface, so they sit on a themed tile instead of straight on the
+  /// card. Team crests keep their own colours and do not need one.
+  final bool tile;
+
+  const TeamLogo(
+      {super.key,
+      this.url,
+      required this.name,
+      this.size = 30,
+      this.tile = false});
 
   @override
   Widget build(BuildContext context) {
@@ -44,13 +54,24 @@ class TeamLogo extends StatelessWidget {
     );
     final u = url;
     if (u == null || u.isEmpty) return fallback;
-    return Image.network(
+    final img = Image.network(
       proxiedImageUrl(u),
       width: size,
       height: size,
       errorBuilder: (_, __, ___) => fallback,
       loadingBuilder: (_, child, progress) =>
           progress == null ? child : SizedBox(width: size, height: size),
+    );
+    if (!tile) return img;
+    return Container(
+      width: size + 6,
+      height: size + 6,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: Ms10Colors.crestTile,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: img,
     );
   }
 }
@@ -476,9 +497,8 @@ class LeagueHeader extends StatelessWidget {
               height: 26,
               padding: const EdgeInsets.all(3),
               decoration: BoxDecoration(
-                color: Ms10Colors.cardRaised,
+                color: Ms10Colors.crestTile,
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Ms10Colors.borderStrong),
               ),
               child: Image.network(
                 proxiedImageUrl(logo),

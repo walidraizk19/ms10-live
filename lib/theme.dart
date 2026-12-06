@@ -26,6 +26,7 @@ class Ms10Palette {
     required this.kickoff,
     required this.liveRed,
     required this.win,
+    required this.crestTile,
   });
 
   final String id;
@@ -46,6 +47,11 @@ class Ms10Palette {
   final Color kickoff;
   final Color liveRed;
   final Color win;
+
+  /// The tile a competition crest sits on. Provider logos are drawn for white
+  /// backgrounds, so a white logo on a white surface disappears; the tile is
+  /// part of the palette so the same rule holds in every theme.
+  final Color crestTile;
 
   LinearGradient get gradient => LinearGradient(
         colors: [accentDeep, accent, accentLight],
@@ -76,6 +82,7 @@ const Map<String, Ms10Palette> ms10Palettes = {
     kickoff: Color(0xFFFFFFFF),
     liveRed: Color(0xFFFF4D6D),
     win: Color(0xFF35C46F),
+    crestTile: Color(0x14FFFFFF),
   ),
   'white': Ms10Palette(
     id: 'white',
@@ -96,6 +103,7 @@ const Map<String, Ms10Palette> ms10Palettes = {
     kickoff: Color(0xFF10141A),
     liveRed: Color(0xFFD7263D),
     win: Color(0xFF12874A),
+    crestTile: Color(0xFFC9D1DD),
   ),
   'blue': Ms10Palette(
     id: 'blue',
@@ -116,6 +124,7 @@ const Map<String, Ms10Palette> ms10Palettes = {
     kickoff: Color(0xFFFFFFFF),
     liveRed: Color(0xFFFF4D6D),
     win: Color(0xFF35C46F),
+    crestTile: Color(0x14FFFFFF),
   ),
   'red': Ms10Palette(
     id: 'red',
@@ -136,6 +145,7 @@ const Map<String, Ms10Palette> ms10Palettes = {
     kickoff: Color(0xFFFFFFFF),
     liveRed: Color(0xFFFF6B6B),
     win: Color(0xFF35C46F),
+    crestTile: Color(0x14FFFFFF),
   ),
   'green': Ms10Palette(
     id: 'green',
@@ -156,6 +166,7 @@ const Map<String, Ms10Palette> ms10Palettes = {
     kickoff: Color(0xFFFFFFFF),
     liveRed: Color(0xFFFF4D6D),
     win: Color(0xFF35C46F),
+    crestTile: Color(0x14FFFFFF),
   ),
 };
 
@@ -188,6 +199,7 @@ class Ms10Colors {
 
   static Color get liveRed => palette.liveRed;
   static Color get win => palette.win;
+  static Color get crestTile => palette.crestTile;
 
   /// Kickoff times: never tinted.
   static Color get kickoff => palette.kickoff;

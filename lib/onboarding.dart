@@ -199,6 +199,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                 url: _logoFor(l),
                                 name: l.nameAr,
                                 size: 26,
+                                tile: true,
                               ),
                             ),
                             const SizedBox(height: 4),
