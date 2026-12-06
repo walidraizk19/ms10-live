@@ -1344,6 +1344,59 @@ class EgyptApi {
     return out;
   }
 
+  /// Egyptian clubs for the first-run picker. Same source as the competitions
+  /// page: koraplus names and crests through our server, so a fresh install
+  /// with no account still has clubs to pick from.
+  static Future<List<TeamPick>> teams() async {
+    final res = await http
+        .get(Uri.parse('$kServerBase/api/egy/teams'))
+        .timeout(const Duration(seconds: 20));
+    if (res.statusCode != 200) {
+      throw ApiException('egyTeams: HTTP ${res.statusCode}');
+    }
+    final data = json.decode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+    final out = <TeamPick>[];
+    for (final it in (data['teams'] as List? ?? const [])) {
+      final m = it as Map<String, dynamic>;
+      final nameAr = (m['nameAr'] ?? m['name'] ?? '').toString();
+      if (nameAr.isEmpty) continue;
+      final logo = (m['logo'] ?? '').toString();
+      out.add(TeamPick(
+        id: (m['id'] ?? '').toString(),
+        name: (m['name'] ?? nameAr).toString(),
+        nameAr: nameAr,
+        logo: logo.isEmpty ? null : _proxied(logo),
+        leagueSlug: 'egy.1',
+      ));
+    }
+    return out;
+  }
+
+  /// The Egyptian competitions with their own crests, for the البطولات tab.
+  static Future<List<EgyComp>> comps() async {
+    final res = await http
+        .get(Uri.parse('$kServerBase/api/egy/comps'))
+        .timeout(const Duration(seconds: 40));
+    if (res.statusCode != 200) {
+      throw ApiException('egyComps: HTTP ${res.statusCode}');
+    }
+    final data = json.decode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+    final out = <EgyComp>[];
+    for (final it in (data['comps'] as List? ?? const [])) {
+      final m = it as Map<String, dynamic>;
+      final title = (m['title'] ?? '').toString();
+      if (title.isEmpty) continue;
+      out.add(EgyComp(
+        cid: (m['cid'] ?? '').toString(),
+        title: title,
+        subtitle: (m['subtitle'] ?? '').toString(),
+        tier: (m['tier'] ?? '').toString(),
+        logo: _proxied((m['logo'] ?? '').toString()),
+      ));
+    }
+    return out;
+  }
+
   /// An Egyptian club's squad. Photos are 365's own, served through our photo
   /// route; a player 365 has no picture for 404s and the app draws a circle.
   static Future<EgySquad> squad(String clubName) async {
@@ -1382,6 +1435,73 @@ class EgyptApi {
     if (url.isEmpty) return '';
     if (url.startsWith(kServerBase)) return url;
     return '$kServerBase/api/img?u=${Uri.encodeQueryComponent(url)}';
+  }
+}
+
+/// One Egyptian competition, as the البطولات tab shows it.
+class EgyComp {
+  final String cid;
+  final String title;
+  final String subtitle;
+  final String tier;
+  final String logo;
+  const EgyComp({
+    required this.cid,
+    required this.title,
+    this.subtitle = '',
+    this.tier = '',
+    this.logo = '',
+  });
+}
+
+/// One member of a 365 lineup.
+class S365Player {
+  final String name;
+  final String number;
+  final String side; // home / away
+  final String photo;
+  final String position;
+  final bool starter;
+  const S365Player({
+    required this.name,
+    this.number = '',
+    this.side = '',
+    this.photo = '',
+    this.position = '',
+    this.starter = false,
+  });
+}
+
+/// 365's own squad and lineup for one fixture. Football photos come from here
+/// and nowhere else: ESPN's soccer headshots are not used.
+class S365Api {
+  static Future<List<S365Player>> squad(
+      String home, String away, String start) async {
+    var url = '$kServerBase/api/s365/squad'
+        '?home=${Uri.encodeQueryComponent(home)}'
+        '&away=${Uri.encodeQueryComponent(away)}';
+    if (start.isNotEmpty) url += '&start=${Uri.encodeQueryComponent(start)}';
+    final res =
+        await http.get(Uri.parse(url)).timeout(const Duration(seconds: 20));
+    if (res.statusCode != 200) {
+      throw ApiException('s365 squad: HTTP ${res.statusCode}');
+    }
+    final data = json.decode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+    final out = <S365Player>[];
+    for (final it in (data['players'] as List? ?? const [])) {
+      final m = it as Map<String, dynamic>;
+      final athleteId = (m['athleteId'] ?? '').toString();
+      out.add(S365Player(
+        name: (m['name'] ?? '').toString(),
+        number: (m['number'] ?? '').toString(),
+        side: (m['side'] ?? '').toString(),
+        // Served by our own photo route, never hotlinked from 365.
+        photo: athleteId.isEmpty ? '' : '$kServerBase/api/photo365?id=$athleteId',
+        position: (m['position'] ?? '').toString(),
+        starter: m['starter'] == true,
+      ));
+    }
+    return out;
   }
 }
 

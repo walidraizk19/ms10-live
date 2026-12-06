@@ -10,7 +10,17 @@ import 'widgets.dart';
 /// First-run setup: pick favorite tournaments, then a favorite team.
 class OnboardingScreen extends StatefulWidget {
   final VoidCallback onDone;
-  const OnboardingScreen({super.key, required this.onDone});
+
+  /// QA only: open on the team step with these leagues already chosen.
+  final int debugStartStep;
+  final List<String> debugLeagues;
+
+  const OnboardingScreen({
+    super.key,
+    required this.onDone,
+    this.debugStartStep = 0,
+    this.debugLeagues = const [],
+  });
 
   @override
   State<OnboardingScreen> createState() => _OnboardingScreenState();
@@ -23,12 +33,31 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   TeamPick? _team;
   bool _loadingTeams = false;
 
+  @override
+  void initState() {
+    super.initState();
+    if (widget.debugStartStep == 1) {
+      _step = 1;
+      _leagues.addAll(widget.debugLeagues);
+      WidgetsBinding.instance.addPostFrameCallback((_) => _loadTeams());
+    }
+  }
+
+  /// Clubs for the second step. Egyptian clubs come first and are always
+  /// listed: they come from our own koraplus route, so a fresh install with no
+  /// account still has teams to pick. Egypt used to be skipped in this loop,
+  /// which left anyone who picked only the Egyptian league on an empty screen.
   Future<void> _loadTeams() async {
     setState(() => _loadingTeams = true);
     final out = <TeamPick>[];
+    try {
+      out.addAll(await EgyptApi.teams());
+    } catch (_) {
+      out.addAll(_egyptFallback);
+    }
     for (final slug in _leagues) {
       final def = leagues.firstWhere((l) => l.slug == slug);
-      if (def.viaEgyptApi) continue; // Egyptian teams join with the Egypt API key
+      if (def.viaEgyptApi) continue;
       try {
         out.addAll(await EspnDetailApi.teams(slug));
       } catch (_) {}
@@ -40,6 +69,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       });
     }
   }
+
+  /// Last resort when our Egyptian route cannot be reached, so the picker can
+  /// never dead-end. Crests fill in from the route when it answers.
+  static const _egyptFallback = <TeamPick>[
+    TeamPick(id: 'kp3114', name: 'Al Ahly', nameAr: 'الأهلي', leagueSlug: 'egy.1'),
+    TeamPick(id: 'kp3178', name: 'Zamalek', nameAr: 'الزمالك', leagueSlug: 'egy.1'),
+    TeamPick(id: 'kp3145', name: 'Pyramids', nameAr: 'بيراميدز', leagueSlug: 'egy.1'),
+    TeamPick(id: 'kp3323', name: 'Ismaily', nameAr: 'الإسماعيلي', leagueSlug: 'egy.1'),
+    TeamPick(id: 'kp3198', name: 'Al Masry', nameAr: 'المصري', leagueSlug: 'egy.1'),
+    TeamPick(id: 'kp3308', name: 'Ittihad Alexandria', nameAr: 'الاتحاد السكندري', leagueSlug: 'egy.1'),
+    TeamPick(id: 'kp3311', name: 'Smouha', nameAr: 'سموحة', leagueSlug: 'egy.1'),
+    TeamPick(id: 'kp3291', name: 'Ceramica Cleopatra', nameAr: 'سيراميكا كليوباترا', leagueSlug: 'egy.1'),
+  ];
 
   Future<void> _finish() async {
     await Prefs.save(leagueSlugs: _leagues.toList(), team: _team);

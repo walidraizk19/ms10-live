@@ -223,8 +223,12 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   Future<void> _checkOnboarding() async {
-    if (Uri.base.queryParameters['demo'] == 'home') {
+    final demo = Uri.base.queryParameters['demo'];
+    if (demo == 'home') {
       _onboarded = true;
+    }
+    if (demo == 'onboard') {
+      _onboarded = false; // QA: show the first-run picker again
     }
     _onboarded ??= await Prefs.isOnboarded();
     if (mounted) setState(() {});
@@ -239,7 +243,14 @@ class _HomeShellState extends State<HomeShell> {
               child: CircularProgressIndicator(color: Ms10Colors.cyan)));
     }
     if (!onboarded || _editingPrefs) {
-      return OnboardingScreen(onDone: () {
+      final qp = Uri.base.queryParameters;
+      return OnboardingScreen(
+          debugStartStep: int.tryParse(qp['step'] ?? '') ?? 0,
+          debugLeagues: (qp['leagues'] ?? '')
+              .split(',')
+              .where((e) => e.isNotEmpty)
+              .toList(),
+          onDone: () {
         // tabs are created fresh below and read prefs in their initState
         setState(() {
           _onboarded = true;

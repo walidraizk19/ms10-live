@@ -102,6 +102,33 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
     ]);
     if (!mounted) return;
     setState(() => _photos = {...results[0], ...results[1]});
+    // Football photos come from 365 only, and ESPN's lineup names do not always
+    // match 365's, so join on the shirt number within the same side first and
+    // fall back to the normalised name. This is what puts faces on the pitch.
+    try {
+      final players =
+          await S365Api.squad(m.home, m.away, m.startUtc.toIso8601String());
+      if (players.isNotEmpty) {
+        final add = <String, String>{};
+        final sides = {'home': d.homeLineup, 'away': d.awayLineup};
+        for (final e in sides.entries) {
+          final byNumber = <String, String>{};
+          final byName = <String, String>{};
+          for (final p in players) {
+            if (p.side != e.key || p.photo.isEmpty) continue;
+            if (p.number.isNotEmpty) byNumber[p.number] = p.photo;
+            byName[_normPlayer(p.name)] = p.photo;
+          }
+          for (final p in e.value) {
+            final url = byNumber[p.number] ?? byName[_normPlayer(p.name)];
+            if (url != null && url.isNotEmpty) add[p.name] = url;
+          }
+        }
+        if (add.isNotEmpty && mounted) {
+          setState(() => _photos = {..._photos, ...add});
+        }
+      }
+    } catch (_) {}
     // Enrich the H2H top scorers too once their photos are wanted.
     final scorers = _h2hScorers;
     if (scorers != null && scorers.isNotEmpty) {
@@ -1511,6 +1538,17 @@ class _SectionTitle extends StatelessWidget {
           color: Ms10Colors.textPrimary,
           fontWeight: FontWeight.bold,
           fontSize: 15));
+}
+
+/// Player names come from two feeds, so compare them without punctuation,
+/// accents or case before deciding they are different people.
+String _normPlayer(String s) {
+  final cleaned =
+      s.toLowerCase().replaceAll(RegExp(r"[^a-z0-9\u0600-\u06FF ]"), ' ');
+  return cleaned
+      .split(RegExp(r'\s+'))
+      .where((w) => w.isNotEmpty)
+      .join(' ');
 }
 
 /// Football pitch with starters placed by formation (365-style).
