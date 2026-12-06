@@ -2,6 +2,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import 'detail.dart' show proxiedImageUrl;
+
 import 'api.dart';
 import 'models.dart';
 import 'theme.dart';
@@ -215,47 +217,89 @@ class _ClubPageState extends State<ClubPage> {
     if (widget.club.egypt) {
       return [
         for (final m in _egypt)
-          ListTile(
-            dense: true,
-            title: Text('${m.homeAr} × ${m.awayAr}',
-                style: const TextStyle(fontSize: 14)),
-            subtitle: Text(
-              m.state == 'in'
-                  ? 'مباشر${m.minute.isEmpty ? '' : ' • ${m.minute}'}'
-                  : '${m.startUtc.day}/${m.startUtc.month}',
-              style: const TextStyle(color: Ms10Colors.textMuted, fontSize: 12),
-            ),
-            trailing: Text(
-              m.homeScore.isEmpty ? '' : '${m.homeScore} - ${m.awayScore}',
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
+          _resultCard(
+            crest: '',
+            label: '${m.homeAr} × ${m.awayAr}',
+            sub: m.state == 'in'
+                ? 'مباشر${m.minute.isEmpty ? '' : ' • ${m.minute}'}'
+                : '${m.startUtc.day}/${m.startUtc.month}',
+            score: m.homeScore.isEmpty ? '' : '${m.homeScore} - ${m.awayScore}',
+            live: m.state == 'in',
           ),
       ];
     }
     return [
       for (final g in _games)
-        ListTile(
-          dense: true,
-          leading: SizedBox(
-            width: 28,
-            height: 28,
-            child: g.opponentLogo.isEmpty
-                ? const SizedBox.shrink()
-                : Image.network(g.opponentLogo,
-                    errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+        _resultCard(
+          crest: g.opponentLogo,
+          label: '${g.isHome ? 'ضد' : 'خارج'} ${g.opponent}',
+          sub: '${g.dateUtc.day}/${g.dateUtc.month}',
+          score: g.state == 'pre' ? '' : '${g.scoreFor} - ${g.scoreAgainst}',
+          live: false,
+        ),
+    ];
+  }
+
+  /// One finished or upcoming match, in the same card language as the fixture
+  /// rows elsewhere: dark card, crest, opponent, date, score on the far side.
+  Widget _resultCard({
+    required String crest,
+    required String label,
+    required String sub,
+    required String score,
+    required bool live,
+  }) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: Ms10Colors.card,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+            color: live
+                ? Ms10Colors.liveRed.withValues(alpha: 0.5)
+                : Ms10Colors.border),
+      ),
+      child: Row(children: [
+        SizedBox(
+          width: 26,
+          height: 26,
+          child: crest.isEmpty
+              ? const SizedBox.shrink()
+              : Image.network(proxiedImageUrl(crest),
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      color: Ms10Colors.textPrimary,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700)),
+              const SizedBox(height: 2),
+              Text(sub,
+                  style: const TextStyle(
+                      color: Ms10Colors.textFaint, fontSize: 11)),
+            ],
           ),
-          title: Text('${g.isHome ? 'ضد' : 'خارج'} ${g.opponent}',
-              style: const TextStyle(fontSize: 14)),
-          subtitle: Text('${g.dateUtc.day}/${g.dateUtc.month}',
-              style: const TextStyle(color: Ms10Colors.textMuted, fontSize: 12)),
-          trailing: Text(
-            g.state == 'pre' ? '' : '${g.scoreFor} - ${g.scoreAgainst}',
+        ),
+        if (score.isNotEmpty)
+          Text(
+            score,
             // Same RTL trap as the fixture rows: the dash between two digits
             // reorders them in an Arabic paragraph.
             textDirection: ui.TextDirection.ltr,
-            style: const TextStyle(fontWeight: FontWeight.bold),
+            style: const TextStyle(
+                color: Ms10Colors.textPrimary,
+                fontWeight: FontWeight.w800,
+                fontSize: 14),
           ),
-        ),
-    ];
+      ]),
+    );
   }
 }

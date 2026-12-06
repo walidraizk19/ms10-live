@@ -84,14 +84,17 @@ class _EgyptMatchPageState extends State<EgyptMatchPage> {
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 12, 12, 6),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+      // A gold-filled header made the white team names and the score read
+      // poorly on a phone in daylight. Dark card, gold edge, white text.
       decoration: BoxDecoration(
-        gradient: Ms10Colors.gradient,
+        color: Ms10Colors.card,
         borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Ms10Colors.gold.withValues(alpha: 0.35)),
       ),
       child: Column(children: [
         Text(
           _dateLine(f.date),
-          style: const TextStyle(color: Colors.white70, fontSize: 11.5),
+          style: const TextStyle(color: Ms10Colors.textMuted, fontSize: 11.5),
         ),
         const SizedBox(height: 10),
         Row(children: [
@@ -114,7 +117,9 @@ class _EgyptMatchPageState extends State<EgyptMatchPage> {
               Text(
                 live ? 'مباشر' : (done ? 'انتهت' : 'لم تبدأ'),
                 style: TextStyle(
-                    color: live ? Colors.white : Colors.white70, fontSize: 11),
+                    color: live ? Ms10Colors.liveRed : Ms10Colors.textMuted,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600),
               ),
             ]),
           ),

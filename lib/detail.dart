@@ -2204,14 +2204,25 @@ Widget playerPhoto(String url, String name, double r, {bool ring = true}) {
             fontWeight: FontWeight.bold,
             fontSize: r * 0.7)),
   );
+  // The monogram sits behind the photo rather than only in errorBuilder:
+  // TheSportsDB sometimes answers with an image that loads but carries nothing,
+  // which left an empty disc on the key-player card (Mbappe drew nothing while
+  // Rodrygo drew an "R" on the same screen). With the initials underneath, a
+  // photo covers them and an empty photo shows them.
   final img = url.isEmpty
       ? monogram
-      : ClipOval(
-          child: Image.network(url,
-              width: r * 2,
-              height: r * 2,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => monogram),
+      : Stack(
+          alignment: Alignment.center,
+          children: [
+            monogram,
+            ClipOval(
+              child: Image.network(url,
+                  width: r * 2,
+                  height: r * 2,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+            ),
+          ],
         );
   return Container(
     width: r * 2 + 5,
@@ -2230,7 +2241,10 @@ Widget playerPhoto(String url, String name, double r, {bool ring = true}) {
 /// headers (TheSportsDB) - Flutter web fetches image bytes with CORS, so
 /// those fail without the proxy. ESPN CDN sends ACAO:*, loads directly.
 String proxiedImageUrl(String url) {
-  if (url.contains('thesportsdb.com')) {
+  // TheSportsDB and koraplus send no CORS headers, so Flutter web cannot fetch
+  // their bytes directly. Anything else (ESPN, 365 through our own route) is
+  // either CORS-open or already proxied.
+  if (url.contains('thesportsdb.com') || url.contains('koraplus.com')) {
     return '$kServerBase/api/img?u=${Uri.encodeComponent(url)}';
   }
   return url;
