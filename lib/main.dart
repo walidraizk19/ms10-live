@@ -7,6 +7,7 @@ import 'theme.dart';
 import 'api.dart';
 import 'prefs.dart';
 import 'sound_settings.dart';
+import 'search_page.dart';
 import 'onboarding.dart';
 import 'detail.dart';
 import 'basketball_detail.dart';
@@ -232,6 +233,12 @@ class _HomeShellState extends State<HomeShell> {
           ),
         ),
         actions: [
+          IconButton(
+            tooltip: 'ابحث عن نادي',
+            icon: const Icon(Icons.search, color: Ms10Colors.textMuted),
+            onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const SearchPage())),
+          ),
           IconButton(
             tooltip: 'أصوات الإشعارات',
             icon: const Icon(Icons.notifications_active_outlined,

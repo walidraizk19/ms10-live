@@ -1201,3 +1201,46 @@ extension EspnPlayerPhotos on EspnApi {
     return photos;
   }
 }
+
+/// A club returned by the server's search. `slug` is the competition the club
+/// plays in; the server leaves it empty when it cannot name one honestly, and
+/// `egypt` marks the clubs that come from the Egyptian league's own list.
+class ClubHit {
+  final String id;
+  final String name;
+  final String slug;
+  final String logo;
+  final bool egypt;
+  const ClubHit({
+    required this.id,
+    required this.name,
+    this.slug = '',
+    this.logo = '',
+    this.egypt = false,
+  });
+}
+
+class ClubApi {
+  /// Club search. Answers without a token, so it works before any sign-in.
+  static Future<List<ClubHit>> search(String q) async {
+    final res = await http
+        .get(Uri.parse('$kServerBase/api/club/search?q=${Uri.encodeQueryComponent(q)}'))
+        .timeout(const Duration(seconds: 15));
+    if (res.statusCode != 200) {
+      throw ApiException('clubSearch: HTTP ${res.statusCode}');
+    }
+    final data = json.decode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+    final out = <ClubHit>[];
+    for (final it in (data['items'] as List? ?? const [])) {
+      final m = it as Map<String, dynamic>;
+      out.add(ClubHit(
+        id: (m['id'] ?? '').toString(),
+        name: (m['name'] ?? '').toString(),
+        slug: (m['slug'] ?? '').toString(),
+        logo: (m['logo'] ?? '').toString(),
+        egypt: m['egypt'] == true,
+      ));
+    }
+    return out;
+  }
+}
