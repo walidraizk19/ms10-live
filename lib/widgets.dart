@@ -109,27 +109,66 @@ class Live365Clock {
     'ù': 'u', 'û': 'u', 'ü': 'u', 'ç': 'c', 'ñ': 'n', 'ş': 's', 'ğ': 'g',
     'ı': 'i', 'ł': 'l', 'ž': 'z', 'š': 's', 'č': 'c',
   };
-  // Club-form words that differ between providers ("AD Ceuta FC" / "Ceuta").
-  // Nothing else is dropped, so "Real Madrid" never matches "Real Madrid
-  // Castilla".
-  static const _form = {
-    'fc', 'cf', 'ad', 'cd', 'sc', 'ud', 'afc', 'sd', 'ca', 'ac', 'club',
-    'cp', 'rcd'
+  static const _form = {'ac', 'ad', 'afc', 'ca', 'cd', 'cf', 'club', 'cp', 'fc', 'rcd', 'sc', 'sd', 'ud'};
+  // Generic club words that providers add or drop ("Leeds United" / "Leeds").
+  static const _gen = {'1', 'academico', 'albion', 'alexandra', 'argyle', 'as', 'athinon', 'athletic', 'bb', 'bk', 'boldklub', 'city', 'county', 'da', 'de', 'deportes', 'fk', 'fodbold', 'fsv', 'harriers', 'hotspur', 'hove', 'if', 'ik', 'la', 'og', 'ogc', 'rc', 'rovers', 'salonica', 'sk', 'ss', 'sv', 'town', 'tsg', 'tunis', 'united', 'us', 'utd', 'vfb', 'vfl', 'wanderers'};
+  // Names whose first word is shared by different clubs: never reduced.
+  static const _ambig = {'athletic', 'bristol', 'dynamo', 'inter', 'manchester', 'newcastle', 'real', 'sheffield', 'spartak'};
+  // Specific naming differences found by measuring ESPN against 365.
+  static const _alias = {
+    'athletic club': 'athletic bilbao',
+    'internazionale': 'inter milan',
+    'marseille': 'olympique marseille',
+    'olympique de marseille': 'olympique marseille',
+    'estrela': 'estrela amadora',
+    'deportivo': 'deportivo coruna',
+    'deportivo a coruna': 'deportivo coruna',
+    'hamburg': 'hamburger',
+    'hamburg sv': 'hamburger sv',
+    'erzurum bb': 'erzurumspor',
+    'erzurumspor fk': 'erzurumspor',
+    'asteras tripoli': 'asteras tripolis',
+    'avispa fukuoka': 'fukuoka',
+    'fagiano okayama': 'okayama',
+    'istanbul basaksehir': 'basaksehir',
+    'west bromwich albion': 'west brom',
+    'red star fc 93': 'red star 93',
+    'red star fc93': 'red star 93',
+    'union la calera': 'u la calera',
+    'universidad de concepcion': 'u concepcion',
+    'universidad de chile': 'u chile',
+    'universidad catolica': 'u catolica',
+    'real sociedad ii': 'real sociedad b',
+    'mainz': 'mainz 05',
+    'preston north end': 'preston',
   };
 
-  static String _n(String s) {
+  static String _n(String raw) {
     final b = StringBuffer();
-    for (final r in s.toLowerCase().runes) {
+    for (final r in raw.toLowerCase().runes) {
       final ch = String.fromCharCode(r);
       b.write(_fold[ch] ?? ch);
     }
-    final words = b
+    var s = b
         .toString()
+        .replaceAll('.', '')
+        .replaceAll('&', ' ')
         .replaceAll(RegExp(r'[^a-z0-9 ]+'), ' ')
         .split(RegExp(r'\s+'))
-        .where((w) => w.isNotEmpty && !_form.contains(w))
+        .where((w) => w.isNotEmpty)
+        .join(' ');
+    s = _alias[s] ?? s;
+    var w = s.split(' ').where((x) => x.isNotEmpty && !_form.contains(x)).toList();
+    s = w.join(' ');
+    s = _alias[s] ?? s;
+    w = s.split(' ').where((x) => x.isNotEmpty).toList();
+    if (w.isNotEmpty && _ambig.contains(w.first)) return w.join(' ');
+    final r = w
+        .where((x) =>
+            !_gen.contains(x) &&
+            !(RegExp(r'^[0-9]{2,}$').hasMatch(x)))
         .toList();
-    return words.join(' ');
+    return (r.isEmpty ? w : r).join(' ');
   }
 
   static bool _same(String a, String b) {

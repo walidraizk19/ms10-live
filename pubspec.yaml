@@ -1,7 +1,7 @@
 name: ms10_live
 description: "MS10 Live - live football scores and Arabic football news."
 publish_to: 'none'
-version: 1.5.3+24
+version: 1.5.4+25
 
 environment:
   sdk: '>=3.4.0 <4.0.0'
