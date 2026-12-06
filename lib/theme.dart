@@ -3,52 +3,207 @@ import 'package:flutter/material.dart';
 /// MS10 visual identity - gold on black.
 /// Black base, warm dark cards, gold for anything active, white for kickoff
 /// times so they read on any card in daylight.
+/// One switchable palette. Every colour in the app comes from here, so a
+/// theme is a different set of values over the same tokens, never a second
+/// copy of a screen.
+class Ms10Palette {
+  const Ms10Palette({
+    required this.id,
+    required this.nameAr,
+    required this.bg,
+    required this.surface,
+    required this.card,
+    required this.cardRaised,
+    required this.accent,
+    required this.accentLight,
+    required this.accentDeep,
+    required this.onAccent,
+    required this.textPrimary,
+    required this.textMuted,
+    required this.textFaint,
+    required this.border,
+    required this.borderStrong,
+    required this.kickoff,
+    required this.liveRed,
+    required this.win,
+  });
+
+  final String id;
+  final String nameAr;
+  final Color bg;
+  final Color surface;
+  final Color card;
+  final Color cardRaised;
+  final Color accent;
+  final Color accentLight;
+  final Color accentDeep;
+  final Color onAccent;
+  final Color textPrimary;
+  final Color textMuted;
+  final Color textFaint;
+  final Color border;
+  final Color borderStrong;
+  final Color kickoff;
+  final Color liveRed;
+  final Color win;
+
+  LinearGradient get gradient => LinearGradient(
+        colors: [accentDeep, accent, accentLight],
+        stops: const [0.0, 0.55, 1.0],
+        begin: Alignment.centerRight,
+        end: Alignment.centerLeft,
+      );
+}
+
+/// The five themes Walid asked for. gold is the app as it ships today.
+const Map<String, Ms10Palette> ms10Palettes = {
+  'gold': Ms10Palette(
+    id: 'gold',
+    nameAr: 'ذهبي',
+    bg: Color(0xFF000000),
+    surface: Color(0xFF0B0A08),
+    card: Color(0xFF14120E),
+    cardRaised: Color(0xFF201C14),
+    accent: Color(0xFFE8B94A),
+    accentLight: Color(0xFFF7DE9A),
+    accentDeep: Color(0xFFB07E1E),
+    onAccent: Color(0xFF171204),
+    textPrimary: Color(0xFFF7F3E8),
+    textMuted: Color(0xFFA79E8C),
+    textFaint: Color(0xFF837B6C),
+    border: Color(0x14FFFFFF),
+    borderStrong: Color(0x2BFFFFFF),
+    kickoff: Color(0xFFFFFFFF),
+    liveRed: Color(0xFFFF4D6D),
+    win: Color(0xFF35C46F),
+  ),
+  'white': Ms10Palette(
+    id: 'white',
+    nameAr: 'أبيض',
+    bg: Color(0xFFF6F7F9),
+    surface: Color(0xFFFFFFFF),
+    card: Color(0xFFFFFFFF),
+    cardRaised: Color(0xFFEDEFF3),
+    accent: Color(0xFF14181E),
+    accentLight: Color(0xFF3D444E),
+    accentDeep: Color(0xFF000000),
+    onAccent: Color(0xFFFFFFFF),
+    textPrimary: Color(0xFF10141A),
+    textMuted: Color(0xFF5A616B),
+    textFaint: Color(0xFF8A919B),
+    border: Color(0x14000000),
+    borderStrong: Color(0x24000000),
+    kickoff: Color(0xFF10141A),
+    liveRed: Color(0xFFD7263D),
+    win: Color(0xFF12874A),
+  ),
+  'blue': Ms10Palette(
+    id: 'blue',
+    nameAr: 'أزرق',
+    bg: Color(0xFF04070D),
+    surface: Color(0xFF080D16),
+    card: Color(0xFF0E1522),
+    cardRaised: Color(0xFF16202F),
+    accent: Color(0xFF3B82F6),
+    accentLight: Color(0xFF8FC0FF),
+    accentDeep: Color(0xFF1D4ED8),
+    onAccent: Color(0xFF04121F),
+    textPrimary: Color(0xFFF2F6FC),
+    textMuted: Color(0xFF97A4B8),
+    textFaint: Color(0xFF6F7C90),
+    border: Color(0x14FFFFFF),
+    borderStrong: Color(0x2BFFFFFF),
+    kickoff: Color(0xFFFFFFFF),
+    liveRed: Color(0xFFFF4D6D),
+    win: Color(0xFF35C46F),
+  ),
+  'red': Ms10Palette(
+    id: 'red',
+    nameAr: 'أحمر',
+    bg: Color(0xFF080404),
+    surface: Color(0xFF110808),
+    card: Color(0xFF1A0D0D),
+    cardRaised: Color(0xFF241414),
+    accent: Color(0xFFEF4444),
+    accentLight: Color(0xFFFF9A9A),
+    accentDeep: Color(0xFFB91C1C),
+    onAccent: Color(0xFF1A0505),
+    textPrimary: Color(0xFFFCF3F3),
+    textMuted: Color(0xFFB39B9B),
+    textFaint: Color(0xFF8C7878),
+    border: Color(0x14FFFFFF),
+    borderStrong: Color(0x2BFFFFFF),
+    kickoff: Color(0xFFFFFFFF),
+    liveRed: Color(0xFFFF6B6B),
+    win: Color(0xFF35C46F),
+  ),
+  'green': Ms10Palette(
+    id: 'green',
+    nameAr: 'أخضر',
+    bg: Color(0xFF030705),
+    surface: Color(0xFF071009),
+    card: Color(0xFF0C1810),
+    cardRaised: Color(0xFF142219),
+    accent: Color(0xFF22C55E),
+    accentLight: Color(0xFF8BE8AE),
+    accentDeep: Color(0xFF15803D),
+    onAccent: Color(0xFF04160B),
+    textPrimary: Color(0xFFF1FBF4),
+    textMuted: Color(0xFF97B3A1),
+    textFaint: Color(0xFF708C7B),
+    border: Color(0x14FFFFFF),
+    borderStrong: Color(0x2BFFFFFF),
+    kickoff: Color(0xFFFFFFFF),
+    liveRed: Color(0xFFFF4D6D),
+    win: Color(0xFF35C46F),
+  ),
+};
+
+/// Which palette is live. Widgets read tokens through Ms10Colors, so nothing
+/// else in the app has to know a theme exists.
+final ValueNotifier<String> ms10ThemeId = ValueNotifier<String>('gold');
+
+/// MS10 visual identity. The token names are the ones the screens already use;
+/// their values come from the active palette, so a theme swap changes every
+/// screen without touching any of them.
 class Ms10Colors {
-  // Layered surfaces: true black base, warm dark cards.
-  static const bg = Color(0xFF000000);
-  static const surface = Color(0xFF0B0A08);
-  static const card = Color(0xFF14120E);
-  static const cardRaised = Color(0xFF201C14);
+  static Ms10Palette get palette =>
+      ms10Palettes[ms10ThemeId.value] ?? ms10Palettes['gold']!;
 
-  // Brand - gold.
-  static const gold = Color(0xFFE8B94A);
-  static const goldLight = Color(0xFFF7DE9A);
-  static const goldDeep = Color(0xFFB07E1E);
+  static Color get bg => palette.bg;
+  static Color get surface => palette.surface;
+  static Color get card => palette.card;
+  static Color get cardRaised => palette.cardRaised;
 
-  // The old purple/violet/cyan token names are kept because many widgets
-  // reference them; they now all resolve to gold, so no screen can quietly
-  // fall back to the old palette.
-  static const purple = gold;
-  static const violet = goldLight;
-  static const cyan = gold;
+  static Color get gold => palette.accent;
+  static Color get goldLight => palette.accentLight;
+  static Color get goldDeep => palette.accentDeep;
 
-  // Accents
-  static const liveRed = Color(0xFFFF4D6D);
-  static const win = Color(0xFF35C46F);
+  /// The old purple/violet/cyan token names are kept because many widgets
+  /// reference them; they resolve to the active accent, so no screen can
+  /// quietly fall back to an old palette.
+  static Color get purple => palette.accent;
+  static Color get violet => palette.accentLight;
+  static Color get cyan => palette.accent;
 
-  /// Kickoff times: plain white, never tinted.
-  static const kickoff = Color(0xFFFFFFFF);
+  static Color get liveRed => palette.liveRed;
+  static Color get win => palette.win;
 
-  /// Text that sits on a gold fill. White on gold is unreadable in daylight;
-  /// this is the near-black that reads on every gold gradient stop.
-  static const onGold = Color(0xFF171204);
+  /// Kickoff times: never tinted.
+  static Color get kickoff => palette.kickoff;
 
-  // Text
-  static const textPrimary = Color(0xFFF7F3E8);
-  static const textMuted = Color(0xFFA79E8C);
-  static const textFaint = Color(0xFF837B6C);
+  /// Text that sits on an accent fill.
+  static Color get onGold => palette.onAccent;
 
-  // Lines
-  static const border = Color(0x14FFFFFF);
-  static const borderStrong = Color(0x2BFFFFFF);
+  static Color get textPrimary => palette.textPrimary;
+  static Color get textMuted => palette.textMuted;
+  static Color get textFaint => palette.textFaint;
 
-  /// Signature gradient (gold sweep: deep gold -> gold -> pale gold).
-  static const gradient = LinearGradient(
-    colors: [goldDeep, gold, goldLight],
-    stops: [0.0, 0.55, 1.0],
-    begin: Alignment.centerRight,
-    end: Alignment.centerLeft,
-  );
+  static Color get border => palette.border;
+  static Color get borderStrong => palette.borderStrong;
+
+  /// Signature gradient (deep accent -> accent -> pale accent).
+  static LinearGradient get gradient => palette.gradient;
 
   /// Soft gradient wash for chips, glows and selected states.
   static LinearGradient gradientWash({double alpha = 0.16}) => LinearGradient(
@@ -60,10 +215,10 @@ class Ms10Colors {
         end: Alignment.centerLeft,
       );
 
-  /// Raised-card shadow: deep, soft, warm.
+  /// Raised-card shadow.
   static List<BoxShadow> get cardShadow => [
         BoxShadow(
-          color: Colors.black.withValues(alpha: 0.55),
+          color: Colors.black.withValues(alpha: palette.id == 'white' ? 0.10 : 0.55),
           blurRadius: 18,
           offset: const Offset(0, 6),
         ),
