@@ -321,9 +321,22 @@ class _HomeShellState extends State<HomeShell> {
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                 builder: (_) => const SoundSettingsPage())),
           ),
-          IconButton(
-            icon: const Icon(Icons.settings, color: Ms10Colors.textMuted),
-            onPressed: () => setState(() => _editingPrefs = true),
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.more_vert, color: Ms10Colors.textMuted),
+            tooltip: 'المزيد',
+            onSelected: (v) {
+              if (v == 'prefs') setState(() => _editingPrefs = true);
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                value: 'prefs',
+                child: Row(children: [
+                  Icon(Icons.tune, size: 18, color: Ms10Colors.cyan),
+                  SizedBox(width: 8),
+                  Text('تعديل الفريق والبطولات'),
+                ]),
+              ),
+            ],
           ),
         ],
         bottom: PreferredSize(

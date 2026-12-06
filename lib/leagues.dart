@@ -31,7 +31,11 @@ final leagues = <LeagueDef>[
   LeagueDef('uefa.europa.conf', 'دوري المؤتمر الأوروبي', logoUrl: _logo('20296'), group: 'أوروبا'),
   // إفريقيا
   LeagueDef('caf.champions', 'دوري أبطال إفريقيا', logoUrl: _logo('2391'), group: 'إفريقيا'),
-  const LeagueDef('caf.confed', 'كأس الكونفيدرالية الإفريقية', group: 'إفريقيا'),
+  // 365 carries this competition (id 627) and its own crest; the app routes it
+  // through our image proxy like every other crest.
+  const LeagueDef('caf.confed', 'كأس الكونفيدرالية الإفريقية',
+      logoUrl: 'https://imagecache.365scores.com/image/upload/f_png,w_100/v1/Competitions/627',
+      group: 'إفريقيا'),
   // دوريات أخرى
   LeagueDef('por.1', 'الدوري البرتغالي', logoUrl: _logo('14'), group: 'دوريات أخرى'),
   LeagueDef('ned.1', 'الدوري الهولندي', logoUrl: _logo('11'), group: 'دوريات أخرى'),

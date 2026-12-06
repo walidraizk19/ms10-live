@@ -196,8 +196,11 @@ class _EgyptLeaguePageState extends State<EgyptLeaguePage> {
         SizedBox(
           width: 76,
           child: Column(children: [
+            // Forced left-to-right: in an Arabic paragraph the dash between
+            // two digits reorders, which made "1 - 0" read as "0 - 1".
             Text(
               done || live ? '${f.homeScore} - ${f.awayScore}' : f.timeLabel,
+              textDirection: TextDirection.ltr,
               style: TextStyle(
                 fontSize: done || live ? 15 : 13,
                 fontWeight: FontWeight.bold,

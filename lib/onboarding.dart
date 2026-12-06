@@ -32,10 +32,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   List<TeamPick>? _teams;
   TeamPick? _team;
   bool _loadingTeams = false;
+  /// The Egyptian league has no crest in the leagues table: it comes from our
+  /// own competitions route, the same crest the البطولات tab shows.
+  String _egyLogo = '';
 
   @override
   void initState() {
     super.initState();
+    _loadEgyLogo();
     if (widget.debugStartStep == 1) {
       _step = 1;
       _leagues.addAll(widget.debugLeagues);
@@ -47,6 +51,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   /// listed: they come from our own koraplus route, so a fresh install with no
   /// account still has teams to pick. Egypt used to be skipped in this loop,
   /// which left anyone who picked only the Egyptian league on an empty screen.
+  Future<void> _loadEgyLogo() async {
+    try {
+      final comps = await EgyptApi.comps();
+      final hit = comps.where((c) => c.cid == '215');
+      if (hit.isNotEmpty && mounted) setState(() => _egyLogo = hit.first.logo);
+    } catch (_) {}
+  }
+
+  /// The crest for a league tile: the leagues table's own logo, or the
+  /// Egyptian competition's crest from our route.
+  String _logoFor(LeagueDef l) =>
+      l.logoUrl != null && l.logoUrl!.isNotEmpty
+          ? l.logoUrl!
+          : (l.slug == 'egy.1' ? _egyLogo : '');
+
   Future<void> _loadTeams() async {
     setState(() => _loadingTeams = true);
     final out = <TeamPick>[];
@@ -170,13 +189,32 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                   : const Color(0x1AFFFFFF)),
                         ),
                         alignment: Alignment.center,
-                        child: Text(
-                          l.nameAr,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: sel ? Colors.white : Ms10Colors.textPrimary,
-                          ),
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            SizedBox(
+                              height: 30,
+                              child: TeamLogo(
+                                url: _logoFor(l),
+                                name: l.nameAr,
+                                size: 26,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              l.nameAr,
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.bold,
+                                color:
+                                    sel ? Colors.white : Ms10Colors.textPrimary,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     );
