@@ -60,7 +60,9 @@ class ThemeSettingsPage extends StatelessWidget {
             decoration: BoxDecoration(
               color: p.surface,
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: p.borderStrong),
+              // A white tile on a white card has no edge without one, and the
+              // two-tone swatch then reads as a bare dot again.
+              border: Border.all(color: p.textFaint.withValues(alpha: 0.55)),
             ),
             child: Container(
               width: 18,

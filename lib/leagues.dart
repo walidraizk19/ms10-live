@@ -18,7 +18,12 @@ final leagues = <LeagueDef>[
   LeagueDef('esp.copa_del_rey', 'كأس ملك إسبانيا', logoUrl: _logo('80'), group: 'إسبانيا'),
   // إيطاليا
   LeagueDef('ita.1', 'الدوري الإيطالي', logoUrl: _logo('12'), group: 'إيطاليا'),
-  LeagueDef('ita.coppa_italia', 'كأس إيطاليا', logoUrl: _logo('2192'), group: 'إيطاليا'),
+  // ESPN has no dark-path file for the Coppa Italia crest (2192 returns 404
+  // under 500-dark and 200 under 500), which left a blank tile now that every
+  // competition crest sits on a chip.
+  LeagueDef('ita.coppa_italia', 'كأس إيطاليا',
+      logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/2192.png',
+      group: 'إيطاليا'),
   // ألمانيا
   LeagueDef('ger.1', 'الدوري الألماني', logoUrl: _logo('10'), group: 'ألمانيا'),
   LeagueDef('ger.dfb_pokal', 'كأس ألمانيا', logoUrl: _logo('2061'), group: 'ألمانيا'),

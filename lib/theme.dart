@@ -103,7 +103,7 @@ const Map<String, Ms10Palette> ms10Palettes = {
     kickoff: Color(0xFF10141A),
     liveRed: Color(0xFFD7263D),
     win: Color(0xFF12874A),
-    crestTile: Color(0xFFC9D1DD),
+    crestTile: Color(0xFF7C8698),
   ),
   'blue': Ms10Palette(
     id: 'blue',
