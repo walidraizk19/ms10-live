@@ -264,6 +264,40 @@ ThemeData buildMs10Theme() {
       surface: Ms10Colors.surface,
       onSurface: Ms10Colors.textPrimary,
     ),
+    // Buttons. A disabled primary is a muted label on a distinct surface with
+    // an edge, so it still reads; an enabled primary is a filled accent with a
+    // label that sits on the accent. Both come from tokens, so every palette
+    // gets the same rule and no screen has to restyle a button.
+    filledButtonTheme: FilledButtonThemeData(
+      style: ButtonStyle(
+        backgroundColor: WidgetStateProperty.resolveWith((states) =>
+            states.contains(WidgetState.disabled)
+                ? Ms10Colors.cardRaised
+                : Ms10Colors.gold),
+        foregroundColor: WidgetStateProperty.resolveWith((states) =>
+            states.contains(WidgetState.disabled)
+                ? Ms10Colors.textMuted
+                : Ms10Colors.onGold),
+        overlayColor: WidgetStatePropertyAll(
+            Ms10Colors.onGold.withValues(alpha: 0.10)),
+        side: WidgetStateProperty.resolveWith((states) => BorderSide(
+            color: states.contains(WidgetState.disabled)
+                ? Ms10Colors.borderStrong
+                : Colors.transparent)),
+        textStyle: const WidgetStatePropertyAll(TextStyle(
+            fontFamily: 'Cairo', fontWeight: FontWeight.w800, fontSize: 15)),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: ButtonStyle(
+        foregroundColor: WidgetStateProperty.resolveWith((states) =>
+            states.contains(WidgetState.disabled)
+                ? Ms10Colors.textFaint
+                : Ms10Colors.gold),
+        textStyle: const WidgetStatePropertyAll(TextStyle(
+            fontFamily: 'Cairo', fontWeight: FontWeight.w700, fontSize: 14)),
+      ),
+    ),
     textTheme: base.textTheme
         .apply(
           fontFamily: 'Cairo',

@@ -773,7 +773,7 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
         border: Border.all(
             color: isCurrent
                 ? Ms10Colors.cyan.withValues(alpha: 0.5)
-                : const Color(0x14FFFFFF)),
+                : Ms10Colors.border),
       ),
       child: Row(children: [
         SizedBox(
@@ -1298,7 +1298,8 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
               ),
               child: Text('${i + 1}',
                   style: TextStyle(
-                      color: Ms10Colors.onGold, fontWeight: FontWeight.bold)),
+                      color: i == 0 ? Ms10Colors.onGold : Ms10Colors.textMuted,
+                      fontWeight: FontWeight.bold)),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -2190,7 +2191,7 @@ Widget playerPhoto(String url, String name, double r, {bool ring = true}) {
     alignment: Alignment.center,
     child: Text(initials.isEmpty ? '؟' : initials,
         style: TextStyle(
-            color: Colors.white,
+            color: Ms10Colors.onGold,
             fontWeight: FontWeight.bold,
             fontSize: r * 0.7)),
   );

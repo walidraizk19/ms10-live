@@ -186,7 +186,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           border: Border.all(
                               color: sel
                                   ? Colors.transparent
-                                  : const Color(0x1AFFFFFF)),
+                                  : Ms10Colors.border),
                         ),
                         alignment: Alignment.center,
                         padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -212,7 +212,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.bold,
                                 color:
-                                    sel ? Colors.white : Ms10Colors.textPrimary,
+                                    sel ? Ms10Colors.onGold : Ms10Colors.textPrimary,
                               ),
                             ),
                           ],
@@ -229,7 +229,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           width: double.infinity,
           child: FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: Ms10Colors.purple,
               padding: const EdgeInsets.symmetric(vertical: 14),
             ),
             onPressed: _leagues.isEmpty
@@ -273,7 +272,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                               border: Border.all(
                                 color: sel
                                     ? Ms10Colors.cyan
-                                    : const Color(0x1AFFFFFF),
+                                    : Ms10Colors.border,
                                 width: sel ? 2 : 1,
                               ),
                             ),
@@ -305,7 +304,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             const Spacer(),
             FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: Ms10Colors.purple,
                 padding: const EdgeInsets.symmetric(
                     vertical: 12, horizontal: 32),
               ),

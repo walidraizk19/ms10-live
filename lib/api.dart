@@ -866,8 +866,16 @@ class EspnDetailApi {
           }
         }).catchError((_) {}));
     await Future.wait(futures);
+    // Goals first, then name, then id: a tie must not depend on the order the
+    // provider happened to return, or the list reshuffles between loads.
     final out = counts.values.toList()
-      ..sort((a, b) => b.goals.compareTo(a.goals));
+      ..sort((a, b) {
+        final g = b.goals.compareTo(a.goals);
+        if (g != 0) return g;
+        final n = a.name.toLowerCase().compareTo(b.name.toLowerCase());
+        if (n != 0) return n;
+        return a.id.compareTo(b.id);
+      });
     return out.take(3).toList();
   }
 
@@ -976,7 +984,9 @@ class EspnBasketballApi {
       }
       out.sort((a, b) {
         if (a.starter != b.starter) return a.starter ? -1 : 1;
-        return (int.tryParse(b.points) ?? 0) - (int.tryParse(a.points) ?? 0);
+        final p = (int.tryParse(b.points) ?? 0) - (int.tryParse(a.points) ?? 0);
+        if (p != 0) return p;
+        return a.name.toLowerCase().compareTo(b.name.toLowerCase());
       });
       return out;
     }

@@ -138,7 +138,7 @@ class _MatchesTabState extends State<MatchesTab>
                   selectedColor: Ms10Colors.purple,
                   backgroundColor: Ms10Colors.card,
                   labelStyle: TextStyle(
-                      color: _favOnly ? Colors.white : Ms10Colors.textMuted),
+                      color: _favOnly ? Ms10Colors.onGold : Ms10Colors.textMuted),
                   side: BorderSide.none,
                 ),
             ],

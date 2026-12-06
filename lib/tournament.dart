@@ -709,7 +709,7 @@ class _BasketballStandingsSectionState
               decoration: BoxDecoration(
                 color: Ms10Colors.card,
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: Color(0x14FFFFFF)),
+                border: Border.all(color: Ms10Colors.border),
               ),
               padding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               child: Row(children: [

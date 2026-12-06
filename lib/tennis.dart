@@ -22,7 +22,7 @@ class TennisMatchCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: Ms10Colors.card,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0x14FFFFFF)),
+          border: Border.all(color: Ms10Colors.border),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(
@@ -166,7 +166,7 @@ class TennisDetailPage extends StatelessWidget {
           decoration: BoxDecoration(
             color: Ms10Colors.card,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0x1AFFFFFF)),
+            border: Border.all(color: Ms10Colors.border),
           ),
           child: Column(children: [
             Row(children: [
@@ -275,7 +275,7 @@ class TennisDetailPage extends StatelessWidget {
         decoration: BoxDecoration(
           color: Ms10Colors.card,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0x1AFFFFFF)),
+          border: Border.all(color: Ms10Colors.border),
         ),
         child: child,
       );

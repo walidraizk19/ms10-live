@@ -49,7 +49,7 @@ class TeamLogo extends StatelessWidget {
       alignment: Alignment.center,
       child: Text(
         name.isNotEmpty ? name.characters.first : '؟',
-        style: TextStyle(color: Colors.white, fontSize: size * 0.45),
+        style: TextStyle(color: Ms10Colors.onGold, fontSize: size * 0.45),
       ),
     );
     final u = url;

@@ -273,8 +273,8 @@ class _EgyptMatchPageState extends State<EgyptMatchPage> {
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Text(formation,
-                  style: const TextStyle(
-                      color: Colors.white,
+                  style: TextStyle(
+                      color: Ms10Colors.onGold,
                       fontWeight: FontWeight.bold,
                       fontSize: 12)),
             ),
@@ -355,7 +355,7 @@ class _EgyptMatchPageState extends State<EgyptMatchPage> {
             style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.bold,
-                color: sel ? Colors.white : Ms10Colors.textPrimary)),
+                color: sel ? Ms10Colors.onGold : Ms10Colors.textPrimary)),
       ),
     );
   }
