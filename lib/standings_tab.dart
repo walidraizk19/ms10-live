@@ -7,6 +7,7 @@ import 'tournament.dart';
 import 'tennis.dart';
 import 'api.dart';
 import 'egypt_league_page.dart';
+import 'caf_pages.dart';
 
 /// Tab 4: grid of tournament icons; tapping opens the tournament page.
 /// The مصر section is built from the real Egyptian competitions (koraplus,
@@ -90,7 +91,18 @@ class _TournamentsTabState extends State<TournamentsTab> {
       children: [
         if (football) _egySection(),
         for (final section in leagueGroups(sport: widget.sport)) ...[
-          if (!(football && section.key == 'مصر')) ...[
+          if (football && section.key == 'إفريقيا') ...[
+            _sectionTitle(section.key),
+            GridView.count(
+              crossAxisCount: 2,
+              childAspectRatio: 1.35,
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 12,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              children: [for (final t in cafTiles) _CafTile(id: t.$1, name: t.$2)],
+            ),
+          ] else if (!(football && section.key == 'مصر')) ...[
             _sectionTitle(section.key),
             GridView.count(
               crossAxisCount: 2,
@@ -198,6 +210,50 @@ class _LeagueTile extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// An African competition tile: opens the 365 competition page.
+class _CafTile extends StatelessWidget {
+  final int id;
+  final String name;
+  const _CafTile({required this.id, required this.name});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => CafCompetitionPage(id: id, nameAr: name))),
+      child: Container(
+        decoration: BoxDecoration(
+          color: Ms10Colors.card,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0x1AFFFFFF)),
+        ),
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.06),
+                shape: BoxShape.circle,
+              ),
+              child: TeamLogo(url: cafLogo(id), name: name, size: 44),
+            ),
+            const SizedBox(height: 10),
+            Text(name,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                    fontWeight: FontWeight.bold, fontSize: 13)),
           ],
         ),
       ),

@@ -17,6 +17,7 @@ import 'detail.dart';
 import 'basketball_detail.dart';
 import 'models.dart';
 import 'tournament.dart';
+import 'caf_pages.dart';
 import 'leagues.dart';
 import 'live_tab.dart';
 import 'matches_tab.dart';
@@ -70,6 +71,24 @@ class _HomeShellState extends State<HomeShell> {
     super.initState();
     final t = int.tryParse(Uri.base.queryParameters['tab'] ?? '');
     if (t != null && t >= 0 && t <= 3) _index = t;
+    if (Uri.base.queryParameters['demo'] == 'caf') {
+      // QA: ?demo=caf&id=624 opens an African competition; &club=ID&cname=..
+      // opens that club's page.
+      final qp = Uri.base.queryParameters;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final club = int.tryParse(qp['club'] ?? '');
+        Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => club != null
+                ? CafClubPage(
+                    id: club,
+                    name: qp['cname'] ?? '',
+                    crest: '$kServerBase/api/crest365id?id=$club')
+                : CafCompetitionPage(
+                    id: int.tryParse(qp['id'] ?? '') ?? 624,
+                    nameAr: qp['name'] ?? 'دوري أبطال إفريقيا')));
+      });
+    }
     if (Uri.base.queryParameters['demo'] == 'tournament') {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
