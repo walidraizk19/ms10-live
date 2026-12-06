@@ -1,36 +1,50 @@
 import 'package:flutter/material.dart';
 
-/// MS10 visual identity - true dark sports theme.
-/// Real black base, dark grey cards, restrained cyan accent, no purple.
+/// MS10 visual identity - gold on black.
+/// Black base, warm dark cards, gold for anything active, white for kickoff
+/// times so they read on any card in daylight.
 class Ms10Colors {
-  // Layered surfaces: true black base, dark grey cards (user: "ثيم دارك")
+  // Layered surfaces: true black base, warm dark cards.
   static const bg = Color(0xFF000000);
-  static const surface = Color(0xFF0D0E12);
-  static const card = Color(0xFF16181D);
-  static const cardRaised = Color(0xFF1F222A);
+  static const surface = Color(0xFF0B0A08);
+  static const card = Color(0xFF14120E);
+  static const cardRaised = Color(0xFF201C14);
 
-  // Brand - clean tech: deep cyan, sky, ice (no purple/violet)
-  static const purple = Color(0xFF00A6C0); // token kept, re-tinted deep cyan
-  static const violet = Color(0xFF38BDF8); // token kept, re-tinted sky
-  static const cyan = Color(0xFF00E5FF);
+  // Brand - gold.
+  static const gold = Color(0xFFE8B94A);
+  static const goldLight = Color(0xFFF7DE9A);
+  static const goldDeep = Color(0xFFB07E1E);
+
+  // The old purple/violet/cyan token names are kept because many widgets
+  // reference them; they now all resolve to gold, so no screen can quietly
+  // fall back to the old palette.
+  static const purple = gold;
+  static const violet = goldLight;
+  static const cyan = gold;
 
   // Accents
-  static const liveRed = Color(0xFFFF3D71);
-  static const gold = Color(0xFFFFD166);
-  static const win = Color(0xFF2ECC71);
+  static const liveRed = Color(0xFFFF4D6D);
+  static const win = Color(0xFF35C46F);
+
+  /// Kickoff times: plain white, never tinted.
+  static const kickoff = Color(0xFFFFFFFF);
+
+  /// Text that sits on a gold fill. White on gold is unreadable in daylight;
+  /// this is the near-black that reads on every gold gradient stop.
+  static const onGold = Color(0xFF171204);
 
   // Text
-  static const textPrimary = Color(0xFFF5F7FA);
-  static const textMuted = Color(0xFF9AA3B2);
-  static const textFaint = Color(0xFF6B7280);
+  static const textPrimary = Color(0xFFF7F3E8);
+  static const textMuted = Color(0xFFA79E8C);
+  static const textFaint = Color(0xFF837B6C);
 
   // Lines
-  static const border = Color(0x12FFFFFF);
-  static const borderStrong = Color(0x22FFFFFF);
+  static const border = Color(0x14FFFFFF);
+  static const borderStrong = Color(0x2BFFFFFF);
 
-  /// Signature gradient (cyan sweep: deep cyan -> sky -> ice).
+  /// Signature gradient (gold sweep: deep gold -> gold -> pale gold).
   static const gradient = LinearGradient(
-    colors: [purple, violet, Color(0xFF7DD3FC)],
+    colors: [goldDeep, gold, goldLight],
     stops: [0.0, 0.55, 1.0],
     begin: Alignment.centerRight,
     end: Alignment.centerLeft,
@@ -39,17 +53,17 @@ class Ms10Colors {
   /// Soft gradient wash for chips, glows and selected states.
   static LinearGradient gradientWash({double alpha = 0.16}) => LinearGradient(
         colors: [
-          purple.withValues(alpha: alpha),
-          cyan.withValues(alpha: alpha),
+          gold.withValues(alpha: alpha),
+          goldLight.withValues(alpha: alpha),
         ],
         begin: Alignment.centerRight,
         end: Alignment.centerLeft,
       );
 
-  /// Raised-card shadow: deep, soft, slightly violet.
+  /// Raised-card shadow: deep, soft, warm.
   static List<BoxShadow> get cardShadow => [
         BoxShadow(
-          color: Colors.black.withValues(alpha: 0.35),
+          color: Colors.black.withValues(alpha: 0.55),
           blurRadius: 18,
           offset: const Offset(0, 6),
         ),
@@ -78,8 +92,8 @@ ThemeData buildMs10Theme() {
   return base.copyWith(
     scaffoldBackgroundColor: Ms10Colors.bg,
     colorScheme: const ColorScheme.dark(
-      primary: Ms10Colors.cyan,
-      secondary: Ms10Colors.purple,
+      primary: Ms10Colors.gold,
+      secondary: Ms10Colors.goldDeep,
       surface: Ms10Colors.surface,
       onSurface: Ms10Colors.textPrimary,
     ),
@@ -123,21 +137,21 @@ ThemeData buildMs10Theme() {
       ),
     ),
     tabBarTheme: const TabBarThemeData(
-      labelColor: Ms10Colors.cyan,
+      labelColor: Ms10Colors.gold,
       unselectedLabelColor: Ms10Colors.textMuted,
       labelStyle: TextStyle(
           fontFamily: 'Cairo', fontWeight: FontWeight.w800, fontSize: 13),
       unselectedLabelStyle: TextStyle(
           fontFamily: 'Cairo', fontWeight: FontWeight.w600, fontSize: 13),
       indicator: UnderlineTabIndicator(
-        borderSide: BorderSide(color: Ms10Colors.cyan, width: 2.5),
+        borderSide: BorderSide(color: Ms10Colors.gold, width: 2.5),
         insets: EdgeInsets.symmetric(horizontal: 18),
       ),
       dividerColor: Ms10Colors.border,
     ),
     bottomNavigationBarTheme: const BottomNavigationBarThemeData(
       backgroundColor: Ms10Colors.surface,
-      selectedItemColor: Ms10Colors.cyan,
+      selectedItemColor: Ms10Colors.gold,
       unselectedItemColor: Ms10Colors.textFaint,
       selectedLabelStyle:
           TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w700, fontSize: 11.5),

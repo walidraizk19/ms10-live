@@ -411,9 +411,10 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
         const SizedBox(height: 3),
         Text(timeFmt,
             style: const TextStyle(
-                color: Ms10Colors.textMuted,
-                fontSize: 11.5,
-                fontWeight: FontWeight.w600)),
+                color: Ms10Colors.kickoff,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.2)),
       ],
     );
   }
@@ -721,7 +722,10 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
                   fontSize: 12.5))
         else
           Text(DateFormat('HH:mm').format(local),
-              style: const TextStyle(color: Ms10Colors.cyan, fontSize: 12)),
+              style: const TextStyle(
+                  color: Ms10Colors.kickoff,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700)),
         if (rt.isNotEmpty) ...[
           const SizedBox(width: 6),
           Container(
@@ -814,7 +818,7 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
             ),
             child: Text(formation,
                 style: const TextStyle(
-                    color: Colors.white, fontWeight: FontWeight.bold)),
+                    color: Ms10Colors.onGold, fontWeight: FontWeight.bold)),
           ),
         const SizedBox(height: 8),
         LineupPitch(players: starters, formation: formation, photos: _photos),
@@ -1217,7 +1221,7 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
               ),
               child: Text('${i + 1}',
                   style: const TextStyle(
-                      color: Colors.white, fontWeight: FontWeight.bold)),
+                      color: Ms10Colors.onGold, fontWeight: FontWeight.bold)),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -1414,8 +1418,10 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
       padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(8),
-        gradient: hi ? Ms10Colors.gradient : null,
-        color: hi ? null : Colors.transparent,
+        color: hi ? Ms10Colors.gold.withValues(alpha: 0.10) : Colors.transparent,
+        border: hi
+            ? Border.all(color: Ms10Colors.gold.withValues(alpha: 0.30))
+            : null,
       ),
       child: Row(children: [
         SizedBox(
@@ -1536,7 +1542,7 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
         child: Text(label,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-                color: selected ? Colors.white : Ms10Colors.textMuted,
+                color: selected ? Ms10Colors.onGold : Ms10Colors.textMuted,
                 fontWeight: FontWeight.bold,
                 fontSize: 12.5)),
       ),
@@ -1726,10 +1732,31 @@ class LineupPitch extends StatelessWidget {
   }
 
   Widget _playerChip(LineupPlayer p) {
+    // The name sits straight on the pitch, no plate behind it. The surname
+    // alone is what fits at phone width; when two players in the XI share one
+    // (the Williams brothers at Athletic, say) it falls back to F. Surname.
     final parts = p.name.trim().split(RegExp(r'\s+'));
-    final short = parts.length > 1
-        ? '${parts.first.characters.first}. ${parts.last}'
-        : p.name;
+    // "Vinícius Júnior" must not be drawn as just "Júnior": a generational
+    // suffix is not a surname.
+    var surname = parts.last;
+    final low = surname.toLowerCase();
+    if (parts.length > 1 &&
+        (low == 'junior' ||
+            low == 'júnior' ||
+            low == 'jr' ||
+            low == 'filho' ||
+            low == 'neto')) {
+      surname = '${parts[parts.length - 2]} Jr.';
+    }
+    final shared = players
+            .where((q) =>
+                q.name.trim().split(RegExp(r'\s+')).last.toLowerCase() ==
+                surname.toLowerCase())
+            .length >
+        1;
+    final short = (shared && parts.length > 1)
+        ? '${parts.first.characters.first}. $surname'
+        : surname;
     final url = photos[p.name] ?? p.photo;
     // Walid: the marker is the player's own photo, not a face inside a circle.
     return Column(mainAxisSize: MainAxisSize.min, children: [
@@ -1752,31 +1779,43 @@ class LineupPitch extends StatelessWidget {
             left: -4,
             top: -4,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+              padding: const EdgeInsets.symmetric(horizontal: 3.5, vertical: 1),
               decoration: BoxDecoration(
-                color: const Color(0xC4000000),
+                color: const Color(0xE60A0906),
                 borderRadius: BorderRadius.circular(5),
-                border: Border.all(color: const Color(0x55FFFFFF), width: 0.8),
+                border: Border.all(
+                    color: Ms10Colors.gold.withValues(alpha: 0.7), width: 0.8),
               ),
               child: Text(p.number,
                   style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 8)),
+                      color: Ms10Colors.gold,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 8,
+                      height: 1.2)),
             ),
           ),
       ]),
       const SizedBox(height: 3),
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-        decoration: BoxDecoration(
-          color: const Color(0x8A000000),
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Text(short,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Colors.white, fontSize: 9.5)),
-      ),
+      // No pill, no plate: a tight, light name with a soft shadow is enough
+      // to read on the green without a dark block behind it.
+      Text(short,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 10,
+            fontWeight: FontWeight.w600,
+            letterSpacing: -0.2,
+            height: 1.15,
+            shadows: [
+              Shadow(
+                  color: Color(0xF2000000),
+                  blurRadius: 4,
+                  offset: Offset(0, 1)),
+              Shadow(color: Color(0x8C000000), blurRadius: 9),
+            ],
+          )),
     ]);
   }
 }
@@ -2098,7 +2137,7 @@ class EventsTimeline extends StatelessWidget {
                   ),
                   child: Text(it.scoreAfter,
                       style: const TextStyle(
-                          color: Colors.white,
+                          color: Ms10Colors.onGold,
                           fontWeight: FontWeight.bold,
                           fontSize: 11)),
                 ),

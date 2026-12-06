@@ -206,7 +206,7 @@ class _EgyptLeaguePageState extends State<EgyptLeaguePage> {
                 fontWeight: FontWeight.bold,
                 color: live
                     ? Ms10Colors.liveRed
-                    : (done ? Ms10Colors.textPrimary : Ms10Colors.cyan),
+                    : (done ? Ms10Colors.textPrimary : Ms10Colors.kickoff),
               ),
             ),
             const SizedBox(height: 2),

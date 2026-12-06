@@ -99,7 +99,10 @@ class _HomeShellState extends State<HomeShell> {
               state: qp['state'] ?? 'pre',
               minute: qp['minute'] ?? '',
               detail: '',
-              startUtc: DateTime.now().add(const Duration(hours: 3)),
+              // QA: pass the real kickoff so a screenshot shows the real
+              // time, not an invented one three hours out.
+              startUtc: DateTime.tryParse(qp['start'] ?? '') ??
+                  DateTime.now().add(const Duration(hours: 3)),
             );
         if (dm.sport == 'basketball') {
           Navigator.of(context).push(MaterialPageRoute(
@@ -400,7 +403,7 @@ class _HomeShellState extends State<HomeShell> {
                     Text(sp.nameAr,
                         style: TextStyle(
                             color: _sport == sp.id
-                                ? Colors.white
+                                ? Ms10Colors.onGold
                                 : Ms10Colors.textMuted,
                             fontWeight: FontWeight.bold,
                             fontSize: 13)),

@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'theme.dart';
@@ -121,6 +123,9 @@ class MatchCard extends StatelessWidget {
           const SizedBox(height: 5),
           Text(
             '${m.homeScore} - ${m.awayScore}',
+            // Forced left-to-right: in an Arabic paragraph the dash between
+            // two digits reorders, which made "1 - 0" read as "0 - 1".
+            textDirection: ui.TextDirection.ltr,
             style: const TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w800,
@@ -134,6 +139,7 @@ class MatchCard extends StatelessWidget {
         children: [
           Text(
             '${m.homeScore} - ${m.awayScore}',
+            textDirection: ui.TextDirection.ltr,
             style: const TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w800,
@@ -155,7 +161,7 @@ class MatchCard extends StatelessWidget {
               style: const TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w800,
-                  color: Ms10Colors.cyan,
+                  color: Ms10Colors.kickoff,
                   letterSpacing: -0.3)),
           const SizedBox(height: 3),
           Text(dateFmt,

@@ -161,7 +161,7 @@ class HomeSectionBar extends StatelessWidget {
                             fontSize: 12.5,
                             fontWeight: FontWeight.bold,
                             color: index == i
-                                ? Colors.white
+                                ? Ms10Colors.onGold
                                 : Ms10Colors.textMuted,
                           ),
                         ),
@@ -174,7 +174,7 @@ class HomeSectionBar extends StatelessWidget {
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
                             color: index == i
-                                ? Colors.white70
+                                ? Ms10Colors.onGold.withValues(alpha: 0.75)
                                 : Ms10Colors.textFaint,
                           ),
                         ),
