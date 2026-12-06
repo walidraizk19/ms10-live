@@ -38,9 +38,12 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-        // Ship arm64 only: the Dart snapshot is built for android-arm64,
-        // so other ABIs would add dead engine libraries.
-        ndk { abiFilters += listOf("arm64-v8a") }
+        // Universal build: every ABI Flutter ships, so the APK installs on old
+        // 32-bit phones as well as 64-bit ones. Set MS10_ABI=arm64 to cut it
+        // down to arm64-v8a only when the build box cannot hold the universal
+        // one (that APK would refuse to install on 32-bit devices).
+        val onlyAbi = System.getenv("MS10_ABI") ?: ""
+        if (onlyAbi.isNotEmpty()) ndk { abiFilters += listOf(onlyAbi) }
     }
 
     signingConfigs {
@@ -49,6 +52,17 @@ android {
             keyPassword = keystoreProperties["keyPassword"] as String
             storeFile = file("${keystoreProperties["storeFile"] as String}")
             storePassword = keystoreProperties["storePassword"] as String
+        }
+    }
+
+    // With MS10_ABI set, drop every other ABI's native libraries so the APK
+    // declares one ABI only. Otherwise a 32-bit phone would install it and
+    // crash on launch, because the Flutter engine is arm64-only here.
+    if ((System.getenv("MS10_ABI") ?: "").isNotEmpty()) {
+        packaging {
+            jniLibs {
+                excludes += listOf("lib/armeabi-v7a/**", "lib/x86_64/**", "lib/x86/**", "lib/mips/**")
+            }
         }
     }
 
