@@ -1644,16 +1644,29 @@ class LineupPitch extends StatelessWidget {
         .map(_sortRow)
         .toList();
     final counted = roleRows.fold<int>(0, (a, r) => a + r.length);
-    if (gk.length == 1 && counted == players.length - 1) {
-      return [[gk.first], ...roleRows];
-    }
-
-    // Fallback: the formation string, in the provider's own row order.
     var parts = formation
         .split('-')
         .map((e) => int.tryParse(e.trim()) ?? 0)
         .where((e) => e > 0)
         .toList();
+    // The role rows are only trusted when they add up to the formation the
+    // provider printed. A fixture whose roles are all plain "D"/"M" would
+    // otherwise show a 4-5-1 shape for a 4-2-3-1, so those fall through to
+    // the formation counts in the provider's own row order.
+    final shape = [byKind[1]?.length ?? 0, byKind[2]?.length ?? 0,
+        byKind[3]?.length ?? 0, byKind[4]?.length ?? 0];
+    final expected = parts.length >= 2
+        ? parts.reversed.toList()
+        : const <int>[];
+    final shapeOk = expected.length == 4 &&
+        shape[0] == expected[0] &&
+        shape[1] + shape[2] == expected[1] + expected[2] &&
+        shape[3] == expected[3];
+    if (gk.length == 1 && counted == players.length - 1 && shapeOk) {
+      return [[gk.first], ...roleRows];
+    }
+
+    // Fallback: the formation string, in the provider's own row order.
     if (parts.isEmpty) {
       int countOf(String prefix) => players
           .where((p) => p.position.toUpperCase().startsWith(prefix))
