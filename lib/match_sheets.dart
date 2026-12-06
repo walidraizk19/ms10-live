@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 
 import 'models.dart';
 import 'theme.dart';
@@ -95,6 +95,8 @@ class H2HMeetingsPage extends StatelessWidget {
         g.date == null ? '' : DateFormat('d/M/yyyy').format(g.date!.toLocal());
     final hs = int.tryParse(g.homeScore);
     final as_ = int.tryParse(g.awayScore);
+    // The winner is read off the same two numbers the row prints, so the gold
+    // name and the score can never tell different stories.
     String? winner;
     if (hs != null && as_ != null) {
       if (hs > as_) {
@@ -104,6 +106,9 @@ class H2HMeetingsPage extends StatelessWidget {
       }
     }
     final drawn = hs != null && as_ != null && hs == as_;
+    final caption = drawn
+        ? 'تعادل'
+        : (winner == null ? '' : 'فوز ${_name(winner)}');
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
@@ -123,46 +128,51 @@ class H2HMeetingsPage extends StatelessWidget {
           ),
         ]),
         const SizedBox(height: 6),
-        Row(children: [
-          Expanded(
-            child: Text(_name(g.homeTeam),
-                textAlign: TextAlign.end,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    color: winner == g.homeTeam
-                        ? Ms10Colors.gold
-                        : Ms10Colors.textPrimary,
-                    fontWeight: winner == g.homeTeam
-                        ? FontWeight.w800
-                        : FontWeight.normal)),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: Column(children: [
-              Text('${g.homeScore} - ${g.awayScore}',
+        // Home on the left and away on the right, score in between in that same
+        // order: an Arabic paragraph would mirror "0 - 1" into "1 - 0" and turn
+        // a real result into a lie.
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Row(children: [
+            Expanded(
+              child: Text(_name(g.homeTeam),
+                  textAlign: TextAlign.end,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      color: winner == g.homeTeam
+                          ? Ms10Colors.gold
+                          : Ms10Colors.textPrimary,
+                      fontWeight: winner == g.homeTeam
+                          ? FontWeight.w800
+                          : FontWeight.normal)),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Text('${g.homeScore} - ${g.awayScore}',
                   style: const TextStyle(
                       color: Ms10Colors.cyan, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 2),
-              Text(
-                  drawn
-                      ? 'تعادل'
-                      : (winner == null ? '' : 'فوز ${_name(winner)}'),
-                  style: const TextStyle(
-                      color: Ms10Colors.textFaint, fontSize: 9.5)),
-            ]),
+            ),
+            Expanded(
+              child: Text(_name(g.awayTeam),
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      color: winner == g.awayTeam
+                          ? Ms10Colors.gold
+                          : Ms10Colors.textPrimary,
+                      fontWeight: winner == g.awayTeam
+                          ? FontWeight.w800
+                          : FontWeight.normal)),
+            ),
+          ]),
+        ),
+        if (caption.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Center(
+            child: Text(caption,
+                style:
+                    const TextStyle(color: Ms10Colors.textFaint, fontSize: 10)),
           ),
-          Expanded(
-            child: Text(_name(g.awayTeam),
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    color: winner == g.awayTeam
-                        ? Ms10Colors.gold
-                        : Ms10Colors.textPrimary,
-                    fontWeight: winner == g.awayTeam
-                        ? FontWeight.w800
-                        : FontWeight.normal)),
-          ),
-        ]),
+        ],
       ]),
     );
   }
