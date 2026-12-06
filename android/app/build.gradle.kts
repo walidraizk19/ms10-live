@@ -89,4 +89,8 @@ tasks.withType<JavaCompile>().configureEach {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
+    // The native receiver needs the FCM SDK and AndroidX in the app module
+    // itself: the Flutter plugin's copy is only visible inside its own module.
+    implementation("androidx.core:core-ktx:1.13.1")
+    implementation("com.google.firebase:firebase-messaging:24.1.0")
 }

@@ -46,3 +46,7 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Local build files: SDK paths and the signing key never belong in the repo.
+android/key.properties
+android/local.properties

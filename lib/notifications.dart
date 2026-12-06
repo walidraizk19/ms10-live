@@ -5,6 +5,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
+import 'event_types.dart';
 import 'firebase_opts.dart';
 import 'prefs.dart';
 
@@ -78,13 +79,23 @@ class NotificationsService {
     if (kIsWeb || !_ready) return;
     try {
       final fcm = FirebaseMessaging.instance;
+      final topics = <String>[];
       final slugs = await Prefs.favoriteLeagues();
       for (final s in slugs) {
-        await fcm.subscribeToTopic('league_${s.replaceAll('.', '_')}');
+        topics.add('league_${s.replaceAll('.', '_')}');
       }
       final team = await Prefs.favoriteTeam();
       if (team != null && team.id.isNotEmpty) {
-        await fcm.subscribeToTopic('team_${team.id}');
+        topics.add('team_${team.id}');
+      }
+      // Two subscriptions per topic: the plain one carries the old-style
+      // notification the previous builds show, and the typed one carries the
+      // data-only push this build turns into a clip plus a notification card.
+      for (final t in topics) {
+        await fcm.subscribeToTopic(t);
+        for (final e in eventTypes) {
+          await fcm.subscribeToTopic('${t}__${e.id}');
+        }
       }
     } catch (e) {
       debugPrint('topic sync failed: $e');

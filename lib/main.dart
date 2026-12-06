@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'theme.dart';
 import 'api.dart';
 import 'prefs.dart';
+import 'sound_settings.dart';
 import 'onboarding.dart';
 import 'detail.dart';
 import 'basketball_detail.dart';
@@ -231,6 +232,13 @@ class _HomeShellState extends State<HomeShell> {
           ),
         ),
         actions: [
+          IconButton(
+            tooltip: 'أصوات الإشعارات',
+            icon: const Icon(Icons.notifications_active_outlined,
+                color: Ms10Colors.textMuted),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => const SoundSettingsPage())),
+          ),
           IconButton(
             icon: const Icon(Icons.settings, color: Ms10Colors.textMuted),
             onPressed: () => setState(() => _editingPrefs = true),
