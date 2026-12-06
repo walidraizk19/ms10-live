@@ -86,6 +86,13 @@ List<MapEntry<String, List<LeagueDef>>> leagueGroups(
   return [for (final g in order) MapEntry(g, byGroup[g]!)];
 }
 
+LeagueDef? leagueDef(String slug) {
+  for (final l in leagues) {
+    if (l.slug == slug) return l;
+  }
+  return null;
+}
+
 String leagueNameAr(String slug, {String? fallback}) {
   for (final l in leagues) {
     if (l.slug == slug) return l.nameAr;

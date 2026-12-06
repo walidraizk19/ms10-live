@@ -1270,6 +1270,77 @@ extension EspnPlayerPhotos on EspnApi {
   }
 }
 
+/// One match of a club's season, from the club's own competition list.
+class ClubGame {
+  final String id;
+  final DateTime dateUtc;
+  final String state; // pre, in, post
+  final String detail;
+  final String homeId, homeName, homeLogo, homeScore;
+  final String awayId, awayName, awayLogo, awayScore;
+  const ClubGame({
+    required this.id,
+    required this.dateUtc,
+    required this.state,
+    this.detail = '',
+    this.homeId = '',
+    this.homeName = '',
+    this.homeLogo = '',
+    this.homeScore = '',
+    this.awayId = '',
+    this.awayName = '',
+    this.awayLogo = '',
+    this.awayScore = '',
+  });
+}
+
+/// A competition a club plays in, with the club's matches in it.
+class ClubComp {
+  final String slug;
+  final String nameAr;
+  final List<ClubGame> games;
+  const ClubComp(this.slug, this.nameAr, this.games);
+}
+
+class ClubPlayer {
+  final String name;
+  final String jersey;
+  final String nat;
+  const ClubPlayer({required this.name, this.jersey = '', this.nat = ''});
+}
+
+class ClubSquadGroup {
+  final String title;
+  final List<ClubPlayer> players;
+  const ClubSquadGroup(this.title, this.players);
+}
+
+class ClubSquad {
+  final List<ClubSquadGroup> groups;
+  final String coachName;
+  final String coachNameAr;
+  const ClubSquad({
+    required this.groups,
+    this.coachName = '',
+    this.coachNameAr = '',
+  });
+}
+
+class ClubNewsItem {
+  final String title;
+  final String source;
+  final String published;
+  final String image;
+  final String link;
+  const ClubNewsItem({
+    required this.title,
+    this.source = '',
+    this.published = '',
+    this.image = '',
+    this.link = '',
+  });
+}
+
 /// A club returned by the server's search. `slug` is the competition the club
 /// plays in; the server leaves it empty when it cannot name one honestly, and
 /// `egypt` marks the clubs that come from the Egyptian league's own list.
@@ -1742,6 +1813,157 @@ class ClubApi {
     final text = (b['text'] ?? '').toString().trim();
     if (text.isEmpty) return null;
     return ClubBio(title: (b['name'] ?? '').toString().trim(), text: text);
+  }
+
+  /// The competition a club actually plays in, when the search could not name
+  /// one: ESPN files plenty of African clubs under a friendly, so the server
+  /// reads the club's own league list and answers with the one to open on.
+  /// Empty means the club genuinely has no competition we can show.
+  static Future<String> leagues(String id) async {
+    if (id.isEmpty) return '';
+    try {
+      final res = await http
+          .get(Uri.parse(
+              '$kServerBase/api/club/leagues?id=${Uri.encodeQueryComponent(id)}'))
+          .timeout(const Duration(seconds: 15));
+      if (res.statusCode != 200) return '';
+      final data =
+          json.decode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+      return (data['slug'] ?? '').toString();
+    } catch (_) {
+      return '';
+    }
+  }
+
+  /// Every competition the club plays in this season, with its matches in each.
+  /// One call for the whole club page: the app groups them itself.
+  static Future<List<ClubComp>> competitions(
+      String id, List<String> slugs) async {
+    if (id.isEmpty || slugs.isEmpty) return const [];
+    final url = '$kServerBase/api/club?id=${Uri.encodeQueryComponent(id)}'
+        '&slugs=${Uri.encodeQueryComponent(slugs.join(','))}';
+    final res = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 25));
+    if (res.statusCode != 200) {
+      throw ApiException('club comps: HTTP ${res.statusCode}');
+    }
+    final data = json.decode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+    final out = <ClubComp>[];
+    for (final c in (data['competitions'] as List? ?? const [])) {
+      final m = c as Map<String, dynamic>;
+      final slug = (m['slug'] ?? '').toString();
+      final games = <ClubGame>[];
+      for (final e in (m['events'] as List? ?? const [])) {
+        final g = e as Map<String, dynamic>;
+        final h = (g['home'] as Map?) ?? const {};
+        final a = (g['away'] as Map?) ?? const {};
+        games.add(ClubGame(
+          id: (g['id'] ?? '').toString(),
+          dateUtc: DateTime.tryParse((g['date'] ?? '').toString())?.toUtc() ??
+              DateTime.now().toUtc(),
+          state: (g['state'] ?? 'pre').toString(),
+          detail: (g['detail'] ?? '').toString(),
+          homeId: (h['id'] ?? '').toString(),
+          homeName: (h['name'] ?? '').toString(),
+          homeLogo: (h['logo'] ?? '').toString(),
+          homeScore: (h['score'] ?? '').toString(),
+          awayId: (a['id'] ?? '').toString(),
+          awayName: (a['name'] ?? '').toString(),
+          awayLogo: (a['logo'] ?? '').toString(),
+          awayScore: (a['score'] ?? '').toString(),
+        ));
+      }
+      out.add(ClubComp(slug, leagueNameAr(slug), games));
+    }
+    return out;
+  }
+
+  /// Every competition ESPN lists the club in, friendlies and women's sides
+  /// already dropped by the server.
+  static Future<List<String>> leagueList(String id) async {
+    if (id.isEmpty) return const [];
+    try {
+      final res = await http
+          .get(Uri.parse(
+              '$kServerBase/api/club/leagues?id=${Uri.encodeQueryComponent(id)}'))
+          .timeout(const Duration(seconds: 15));
+      if (res.statusCode != 200) return const [];
+      final data =
+          json.decode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+      return [
+        for (final l in (data['leagues'] as List? ?? const []))
+          l.toString()
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  static String _clubQ(String name, List<String> slugs) =>
+      'name=${Uri.encodeQueryComponent(name)}'
+      '&q=${Uri.encodeQueryComponent(name)}'
+      '&keys=${Uri.encodeQueryComponent(name)}'
+      '&slugs=${Uri.encodeQueryComponent(slugs.join(','))}';
+
+  /// The club's squad grouped by position, plus its coach when the server has
+  /// one it trusts.
+  static Future<ClubSquad> squadOf(
+      String id, String name, List<String> slugs) async {
+    final url = '$kServerBase/api/club/squad?id=${Uri.encodeQueryComponent(id)}'
+        '&${_clubQ(name, slugs)}';
+    final res = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 25));
+    if (res.statusCode != 200) {
+      throw ApiException('club squad: HTTP ${res.statusCode}');
+    }
+    final data = json.decode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+    final groups = <ClubSquadGroup>[];
+    for (final g in (data['groups'] as List? ?? const [])) {
+      final m = g as Map<String, dynamic>;
+      final players = <ClubPlayer>[];
+      for (final p in (m['players'] as List? ?? const [])) {
+        final q = p as Map<String, dynamic>;
+        players.add(ClubPlayer(
+          name: (q['name'] ?? '').toString(),
+          jersey: (q['jersey'] ?? '').toString(),
+          nat: (q['nat'] ?? '').toString(),
+        ));
+      }
+      if (players.isNotEmpty) {
+        groups.add(ClubSquadGroup((m['title'] ?? '').toString(), players));
+      }
+    }
+    final coach = (data['coach'] as Map?) ?? const {};
+    return ClubSquad(
+      groups: groups,
+      coachName: (coach['name'] ?? '').toString(),
+      coachNameAr: (coach['nameAr'] ?? '').toString(),
+    );
+  }
+
+  /// The club's latest news from every source the server reaches, already
+  /// deduplicated by headline and sorted newest first.
+  static Future<List<ClubNewsItem>> newsOf(
+      String id, String name, List<String> slugs) async {
+    final url = '$kServerBase/api/club/news?id=${Uri.encodeQueryComponent(id)}'
+        '&${_clubQ(name, slugs)}';
+    final res = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 25));
+    if (res.statusCode != 200) {
+      throw ApiException('club news: HTTP ${res.statusCode}');
+    }
+    final data = json.decode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+    final out = <ClubNewsItem>[];
+    for (final n in (data['items'] as List? ?? const [])) {
+      final m = n as Map<String, dynamic>;
+      final title = (m['title'] ?? '').toString();
+      if (title.isEmpty) continue;
+      out.add(ClubNewsItem(
+        title: title,
+        source: (m['source'] ?? '').toString(),
+        published: (m['published'] ?? '').toString(),
+        image: (m['image'] ?? '').toString(),
+        link: (m['link'] ?? '').toString(),
+      ));
+    }
+    return out;
   }
 
   /// Club search. Answers without a token, so it works before any sign-in.

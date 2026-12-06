@@ -9,6 +9,7 @@ import 'prefs.dart';
 import 'sound_settings.dart';
 import 'search_page.dart';
 import 'club_page.dart';
+import 'club_sections.dart';
 import 'egypt_league_page.dart';
 import 'egypt_match_page.dart';
 import 'egypt_squad_page.dart';
@@ -230,6 +231,25 @@ class _HomeShellState extends State<HomeShell> {
                 )));
       });
     }
+    if (Uri.base.queryParameters['demo'] == 'clubsquad' ||
+        Uri.base.queryParameters['demo'] == 'clubnews') {
+      final qp = Uri.base.queryParameters;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => qp['demo'] == 'clubsquad'
+                ? ClubSquadPage(
+                    id: qp['id'] ?? '10207',
+                    name: qp['name'] ?? 'Al Ahly',
+                    slug: qp['slug'] ?? 'caf.confed',
+                  )
+                : ClubNewsPage(
+                    id: qp['id'] ?? '10207',
+                    name: qp['name'] ?? 'Al Ahly',
+                    slug: qp['slug'] ?? 'caf.confed',
+                  )));
+      });
+    }
     if (Uri.base.queryParameters['demo'] == 'tennis') {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -367,12 +387,6 @@ class _HomeShellState extends State<HomeShell> {
           ),
         ),
         actions: [
-          IconButton(
-            tooltip: 'الدوري المصري',
-            icon: const Icon(Icons.flag_outlined, color: Ms10Colors.textMuted),
-            onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const EgyptLeaguePage())),
-          ),
           IconButton(
             tooltip: 'ابحث عن نادي',
             icon: const Icon(Icons.search, color: Ms10Colors.textMuted),
