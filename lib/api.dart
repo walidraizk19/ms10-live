@@ -1539,6 +1539,108 @@ class EgySquad {
   const EgySquad({required this.groups, required this.total});
 }
 
+/// ESPN's own club data, through the server: a competition's table, a club's
+/// roster, and two clubs' previous meetings. This is the source for the clubs
+/// whose competitions have no Egyptian or CAF feed behind them.
+class EspnClubApi {
+  /// One row per club in the competition's table. Empty when the source has no
+  /// table for this slug (a knockout has none).
+  static Future<List<Map<String, dynamic>>> standings(String slug) async {
+    if (slug.isEmpty) return const [];
+    try {
+      final res = await http
+          .get(Uri.parse('$kServerBase/api/espn/standings'
+              '?slug=${Uri.encodeQueryComponent(slug)}'))
+          .timeout(const Duration(seconds: 25));
+      if (res.statusCode != 200) return const [];
+      final d = json.decode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+      final out = <Map<String, dynamic>>[];
+      for (final g in (d['groups'] as List? ?? const [])) {
+        for (final r in ((g as Map)['rows'] as List? ?? const [])) {
+          out.add(Map<String, dynamic>.from(r as Map));
+        }
+      }
+      return out;
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// A club's squad grouped by line of the pitch. Names are the source's own
+  /// spelling; a player the source has no shirt number for carries none.
+  static Future<EgySquad?> squad(String slug, String id) async {
+    if (slug.isEmpty || id.isEmpty) return null;
+    try {
+      final res = await http
+          .get(Uri.parse('$kServerBase/api/espn/squad'
+              '?slug=${Uri.encodeQueryComponent(slug)}'
+              '&id=${Uri.encodeQueryComponent(id)}'))
+          .timeout(const Duration(seconds: 30));
+      if (res.statusCode != 200) return null;
+      final d = json.decode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+      final groups = <EgySquadGroup>[];
+      var total = 0;
+      for (final g in (d['groups'] as List? ?? const [])) {
+        final m = g as Map;
+        final players = <EgyPlayer>[];
+        for (final p in (m['players'] as List? ?? const [])) {
+          final x = p as Map;
+          players.add(EgyPlayer(
+            id: '',
+            name: (x['name'] ?? '').toString(),
+            jersey: (x['jersey'] ?? '').toString(),
+            pos: (x['pos'] ?? '').toString(),
+            photo: (x['photo'] ?? '').toString(),
+            age: 0,
+          ));
+        }
+        if (players.isEmpty) continue;
+        total += players.length;
+        groups.add(EgySquadGroup(
+            title: (m['name'] ?? '').toString(), players: players));
+      }
+      if (groups.isEmpty) return null;
+      return EgySquad(groups: groups, total: total);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The two clubs' previous meetings in this competition, newest first. The
+  /// server looks back thirteen seasons; a pair that has not met in that time
+  /// comes back empty and the screen says so.
+  static Future<List<EgyH2H>> h2h(String slug, String a, String b) async {
+    if (slug.isEmpty || a.isEmpty || b.isEmpty || a == b) return const [];
+    try {
+      final res = await http
+          .get(Uri.parse('$kServerBase/api/espn/h2h'
+              '?slug=${Uri.encodeQueryComponent(slug)}'
+              '&a=${Uri.encodeQueryComponent(a)}'
+              '&b=${Uri.encodeQueryComponent(b)}'))
+          .timeout(const Duration(seconds: 30));
+      if (res.statusCode != 200) return const [];
+      final d = json.decode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+      final out = <EgyH2H>[];
+      for (final g in (d['games'] as List? ?? const [])) {
+        final m = g as Map;
+        final h = (m['home'] as Map?) ?? const {};
+        final aw = (m['away'] as Map?) ?? const {};
+        final date = (m['date'] ?? '').toString();
+        out.add(EgyH2H(
+          date: date.length >= 10 ? date.substring(0, 10) : date,
+          home: (h['name'] ?? '').toString(),
+          away: (aw['name'] ?? '').toString(),
+          homeScore: (h['score'] ?? '').toString(),
+          awayScore: (aw['score'] ?? '').toString(),
+        ));
+      }
+      return out;
+    } catch (_) {
+      return const [];
+    }
+  }
+}
+
 class ClubBio {
   /// The article's own title. Empty when the source has none (the caller then
   /// shows the club's name instead).

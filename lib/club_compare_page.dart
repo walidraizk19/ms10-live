@@ -46,7 +46,11 @@ const _comp365 = <String, int>{'egy.c215': 552, 'egy.1': 552};
 
 class _StandRow {
   final String name, logo, rank, played, points;
-  const _StandRow(this.name, this.logo, this.rank, this.played, this.points);
+  /// The source's own club id, so the two clubs are found in a table by id and
+  /// never by comparing an Arabic name with a Latin one.
+  final String id;
+  const _StandRow(this.name, this.logo, this.rank, this.played, this.points,
+      [this.id = '']);
 }
 
 class _ClubComparePageState extends State<ClubComparePage> {
@@ -79,11 +83,29 @@ class _ClubComparePageState extends State<ClubComparePage> {
         note = 'مش قادر أجيب المواجهات دلوقتي';
       }
     } else {
-      note = 'مش قادر أجيب المواجهات دلوقتي';
+      // A fixture from another feed: ESPN's own record of the two clubs'
+      // meetings. Empty here means they have not met, not that the call failed.
+      h2h.addAll(await EspnClubApi.h2h(
+          widget.slug, widget.homeId, widget.awayId));
     }
 
     final comp = _comp365[widget.slug];
     var table = <_StandRow>[];
+    if (comp == null) {
+      // No 365 table for this competition: ESPN's own table, the one the club
+      // page's competitions come from. A knockout answers with no groups and
+      // the screen says there is no table.
+      for (final r in await EspnClubApi.standings(widget.slug)) {
+        table.add(_StandRow(
+          (r['name'] ?? '').toString(),
+          (r['logo'] ?? '').toString(),
+          (r['rank'] ?? '').toString(),
+          (r['played'] ?? '').toString(),
+          (r['points'] ?? '').toString(),
+          (r['id'] ?? '').toString(),
+        ));
+      }
+    }
     if (comp != null) {
       try {
         final r = await http
@@ -128,17 +150,21 @@ class _ClubComparePageState extends State<ClubComparePage> {
       try {
         hs = await EgyptApi.squad(widget.homeName);
       } catch (_) {}
+    } else {
+      hs = await EspnClubApi.squad(widget.slug, widget.homeId);
     }
     if (_egy(widget.awayId)) {
       try {
         as = await EgyptApi.squad(widget.awayName);
       } catch (_) {}
+    } else {
+      as = await EspnClubApi.squad(widget.slug, widget.awayId);
     }
     if (!mounted) return;
     setState(() {
       _h2h = h2h.take(5).toList();
       _table = table;
-      _tableAsked = comp != null;
+      _tableAsked = comp != null || table.isNotEmpty;
       _homeSquad = hs;
       _awaySquad = as;
       _h2hNote = note;
@@ -154,6 +180,14 @@ class _ClubComparePageState extends State<ClubComparePage> {
       .replaceFirst(RegExp('^ال'), '')
       .toLowerCase();
 
+  _StandRow? _rowForId(String id) {
+    if (id.isEmpty) return null;
+    for (final r in _table) {
+      if (r.id == id) return r;
+    }
+    return null;
+  }
+
   _StandRow? _rowFor(String name) {
     final k = _key(name);
     if (k.isEmpty) return null;
@@ -167,8 +201,8 @@ class _ClubComparePageState extends State<ClubComparePage> {
 
   @override
   Widget build(BuildContext context) {
-    final homeRow = _rowFor(widget.homeName);
-    final awayRow = _rowFor(widget.awayName);
+    final homeRow = _rowForId(widget.homeId) ?? _rowFor(widget.homeName);
+    final awayRow = _rowForId(widget.awayId) ?? _rowFor(widget.awayName);
     return Scaffold(
       appBar: AppBar(title: Text('${widget.homeName} × ${widget.awayName}')),
       body: _loading

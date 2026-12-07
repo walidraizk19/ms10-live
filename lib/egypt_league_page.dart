@@ -218,22 +218,32 @@ class _EgyptLeaguePageState extends State<EgyptLeaguePage> {
           child: Column(children: [
             // Forced left-to-right: in an Arabic paragraph the dash between
             // two digits reorders, which made "1 - 0" read as "0 - 1".
-            Text(
+            // A finished match the source sends no score for says so in
+            // words: a bare dash reads as zero, or as a glitch. The words get
+            // their own padding and a smaller size so they sit clear of the
+            // crest beside them, and they read right-to-left like the rest of
+            // the page.
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Text(
               done || live
                   ? (_noScore(f.homeScore) || _noScore(f.awayScore)
-                      // A finished match the source sends no score for says so
-                      // in words; a bare dash reads as zero, or as a glitch.
                       ? 'بدون نتيجة'
                       : '${f.homeScore} - ${f.awayScore}')
                   : f.timeLabel,
-              textDirection: TextDirection.ltr,
+              textDirection: done && (_noScore(f.homeScore) || _noScore(f.awayScore))
+                  ? TextDirection.rtl
+                  : TextDirection.ltr,
               style: TextStyle(
-                fontSize: done || live ? 15 : 13,
+                fontSize: done || live
+                    ? ((_noScore(f.homeScore) || _noScore(f.awayScore)) ? 12.5 : 15)
+                    : 13,
                 fontWeight: FontWeight.bold,
                 color: live
                     ? Ms10Colors.liveRed
                     : (done ? Ms10Colors.textPrimary : Ms10Colors.kickoff),
               ),
+            ),
             ),
             const SizedBox(height: 2),
             Text(
