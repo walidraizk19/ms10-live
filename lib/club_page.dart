@@ -21,17 +21,6 @@ class ClubPage extends StatefulWidget {
   State<ClubPage> createState() => _ClubPageState();
 }
 
-/// ESPN's own id for the Egyptian clubs that are in a continental competition
-/// this season. The Egyptian league numbers them its own way, so the club page
-/// needs the other id to ask for those fixtures; a club that is not in one
-/// simply comes back with nothing and no section is drawn.
-const _espnIds = <String, String>{
-  'الأهلي': '10207',
-  'الزمالك': '8392',
-  'بيراميدز': '20220',
-  'زد إف سي': '132883',
-};
-
 class _ClubPageState extends State<ClubPage> with SingleTickerProviderStateMixin {
   bool _loading = true;
   bool _failed = false;
@@ -41,6 +30,9 @@ class _ClubPageState extends State<ClubPage> with SingleTickerProviderStateMixin
   ClubBio? _bio;
   AnimationController? _typer;
   String _bioText = '';
+  /// The club's own name from the server, when it has one: an Egyptian club
+  /// must never be titled with ESPN's Latin spelling.
+  String _serverName = '';
   int _shown = 0;
 
   @override
@@ -114,111 +106,23 @@ class _ClubPageState extends State<ClubPage> with SingleTickerProviderStateMixin
       _failed = false;
     });
     try {
-      if (widget.club.egypt) {
-        final all = await ServerApi.egyptLive();
-        final n = widget.club.name;
-        final mine = all
-            .where((m) =>
-                m.homeAr.contains(n) ||
-                m.awayAr.contains(n) ||
-                m.home.toLowerCase().contains(n.toLowerCase()) ||
-                m.away.toLowerCase().contains(n.toLowerCase()))
-            .toList();
-        // The Egyptian feed carries the domestic competitions only. The
-        // continental ones - the Confederation Cup, the Champions League - are
-        // ESPN's, filed under its own id for the same club, so they are
-        // fetched and gathered inside the same page rather than making the
-        // club look like two entries.
-        final comps = <ClubComp>[
-          ClubComp(
-            'egy.1',
-            'الدوري المصري',
-            [
-              for (final m in mine)
-                ClubGame(
-                  id: m.id,
-                  dateUtc: m.startUtc.toUtc(),
-                  state: m.state,
-                  homeId: m.homeId,
-                  homeName: m.homeAr,
-                  homeLogo: m.homeLogo ?? '',
-                  homeScore: m.homeScore,
-                  awayId: m.awayId,
-                  awayName: m.awayAr,
-                  awayLogo: m.awayLogo ?? '',
-                  awayScore: m.awayScore,
-                ),
-            ],
-          ),
-        ];
-        // ESPN's id for the same club, and the continental competitions it is
-        // in this season. The server sends both with the search result; the
-        // table below is the same ids held here so the page gathers them even
-        // before the server answers with them.
-        final espnId = widget.club.espnId.isNotEmpty
-            ? widget.club.espnId
-            : (_espnIds[widget.club.name] ?? '');
-        final extra = <String>[];
-        void want(String s) {
-          if (s.isEmpty || s == 'egy.1' || extra.contains(s)) return;
-          extra.add(s);
-        }
-
-        for (final s in widget.club.comps) {
-          want(s);
-        }
-        if (extra.isEmpty) {
-          want('caf.confed');
-          want('caf.champions');
-        }
-        if (espnId.isNotEmpty && extra.isNotEmpty) {
-          try {
-            final more = await ClubApi.competitions(espnId, extra);
-            for (final c in more) {
-              if (c.games.isNotEmpty) comps.add(c);
-            }
-          } catch (_) {
-            // the domestic league still opens
-          }
-        }
-        if (!mounted) return;
-        setState(() {
-          _comps = comps;
-          _slug = 'egy.1';
-          _loading = false;
-        });
-        return;
-      }
-      // The search names the competition when it can. When it cannot (ESPN
-      // files a lot of African clubs under a friendly), ask the server for the
-      // club's own league list instead of giving up on the club.
-      if (_slug.isEmpty) {
-        _slug = await ClubApi.leagues(widget.club.id);
-      }
-      final all = await ClubApi.leagueList(widget.club.id);
-      if (_slug.isEmpty) {
-        _slug = all.isNotEmpty
-            ? (all.firstWhere((x) => RegExp(r'^[a-z]{2,6}\.1$').hasMatch(x),
-                orElse: () => all.first))
-            : '';
-      }
-      if (_slug.isEmpty) {
-        if (!mounted) return;
-        setState(() {
-          _noCompetition = true;
-          _loading = false;
-        });
-        return;
-      }
+      // One call, one club. The server resolves whichever id the search handed
+      // over and answers with the club's own name and every competition it is
+      // in this season - the Egyptian ones from the feed that owns them, the
+      // continental ones from ESPN. Nothing here decides what kind of club it
+      // is; a client-side flag is what made the page depend on the entry point.
       final slugs = <String>[
-        _slug,
-        for (final x in all)
-          if (x != _slug) x,
+        if (widget.club.slug.isNotEmpty) widget.club.slug,
+        for (final x in widget.club.comps)
+          if (x != widget.club.slug) x,
       ];
-      final comps = await ClubApi.competitions(widget.club.id, slugs);
+      final data = await ClubApi.page(widget.club.id, slugs);
       if (!mounted) return;
       setState(() {
-        _comps = comps;
+        if (data.nameAr.isNotEmpty) _serverName = data.nameAr;
+        _comps = data.comps;
+        if (data.comps.isNotEmpty) _slug = data.comps.first.slug;
+        _noCompetition = data.comps.isEmpty;
         _loading = false;
       });
     } catch (_) {
@@ -230,10 +134,13 @@ class _ClubPageState extends State<ClubPage> with SingleTickerProviderStateMixin
     }
   }
 
+  String get _displayName =>
+      _serverName.isNotEmpty ? _serverName : widget.club.name;
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(widget.club.name)),
+      appBar: AppBar(title: Text(_displayName)),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 28),
         children: [
@@ -256,7 +163,7 @@ class _ClubPageState extends State<ClubPage> with SingleTickerProviderStateMixin
   }
 
   Widget _header() => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 24, 16, 10),
+        padding: const EdgeInsets.fromLTRB(16, 24, 16, 14),
         child: Column(children: [
           SizedBox(
             width: 96,
@@ -271,24 +178,16 @@ class _ClubPageState extends State<ClubPage> with SingleTickerProviderStateMixin
           ),
           const SizedBox(height: 12),
           Text(
-            widget.club.name,
+            _displayName,
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            _compLine(),
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: Ms10Colors.textMuted, fontSize: 12),
           ),
         ]),
       );
 
   Widget _initial() => Center(
         child: Text(
-          widget.club.name.isEmpty ? '?' : widget.club.name.substring(0, 1),
+          _displayName.isEmpty ? '?' : _displayName.substring(0, 1),
           style: TextStyle(
               color: Ms10Colors.textMuted,
               fontSize: 40,

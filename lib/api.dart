@@ -1369,6 +1369,13 @@ class ClubGame {
 }
 
 /// A competition a club plays in, with the club's matches in it.
+class ClubPageData {
+  final String nameAr;
+  final bool egypt;
+  final List<ClubComp> comps;
+  const ClubPageData(this.nameAr, this.egypt, this.comps);
+}
+
 class ClubComp {
   final String slug;
   final String nameAr;
@@ -2062,6 +2069,55 @@ class ClubApi {
       out.add(ClubComp(slug, leagueNameAr(slug), games));
     }
     return out;
+  }
+
+  /// The club as the server knows it. One id space: the server resolves
+  /// whichever id the app is holding (the search id, the Egyptian feed's id or
+  /// ESPN's) to one record, so the page draws the same club from any entry
+  /// point and its name is the Arabic one the server owns.
+  static Future<ClubPageData> page(String id, List<String> slugs) async {
+    if (id.isEmpty) return const ClubPageData('', false, const []);
+    final url = '$kServerBase/api/club?id=${Uri.encodeQueryComponent(id)}'
+        '&slugs=${Uri.encodeQueryComponent(slugs.join(','))}';
+    final res =
+        await http.get(Uri.parse(url)).timeout(const Duration(seconds: 25));
+    if (res.statusCode != 200) {
+      throw ApiException('club page: HTTP ${res.statusCode}');
+    }
+    final data = json.decode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+    final out = <ClubComp>[];
+    for (final c in (data['competitions'] as List? ?? const [])) {
+      final m = c as Map<String, dynamic>;
+      final slug = (m['slug'] ?? '').toString();
+      final given = (m['name'] ?? '').toString();
+      final games = <ClubGame>[];
+      for (final e in (m['events'] as List? ?? const [])) {
+        final g = e as Map<String, dynamic>;
+        final h = (g['home'] as Map?) ?? const {};
+        final a = (g['away'] as Map?) ?? const {};
+        games.add(ClubGame(
+          id: (g['id'] ?? '').toString(),
+          dateUtc: DateTime.tryParse((g['date'] ?? '').toString())?.toUtc() ??
+              DateTime.now().toUtc(),
+          state: (g['state'] ?? 'pre').toString(),
+          detail: (g['detail'] ?? '').toString(),
+          homeId: (h['id'] ?? '').toString(),
+          homeName: (h['name'] ?? '').toString(),
+          homeLogo: (h['logo'] ?? '').toString(),
+          homeScore: (h['score'] ?? '').toString(),
+          awayId: (a['id'] ?? '').toString(),
+          awayName: (a['name'] ?? '').toString(),
+          awayLogo: (a['logo'] ?? '').toString(),
+          awayScore: (a['score'] ?? '').toString(),
+        ));
+      }
+      out.add(ClubComp(slug, given.isNotEmpty ? given : leagueNameAr(slug), games));
+    }
+    final team = (data['team'] as Map?) ?? const {};
+    final nameAr = (data['nameAr'] ?? '').toString().isNotEmpty
+        ? (data['nameAr'] ?? '').toString()
+        : (team['name'] ?? '').toString();
+    return ClubPageData(nameAr, data['egypt'] == true, out);
   }
 
   /// Every competition ESPN lists the club in, friendlies and women's sides
