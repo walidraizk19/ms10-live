@@ -154,39 +154,50 @@ class H2HMeetingsPage extends StatelessWidget {
         Directionality(
           textDirection: TextDirection.ltr,
           child: Row(children: [
-            TeamLogo(url: g.homeLogo, name: _name(g.homeTeam), size: 24),
-            const SizedBox(width: 6),
+            // Each crest sits 6px from its own name, so the badge can never be
+            // read against the other club: a wide gap in the middle was doing
+            // exactly that.
             Expanded(
-              child: Text(_name(g.homeTeam),
-                  textAlign: TextAlign.end,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      color: winner == g.homeTeam
-                          ? Ms10Colors.gold
-                          : Ms10Colors.textPrimary,
-                      fontWeight: winner == g.homeTeam
-                          ? FontWeight.w800
-                          : FontWeight.normal)),
+              child: Row(children: [
+                TeamLogo(url: g.homeLogo, name: _name(g.homeTeam), size: 24),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(_name(g.homeTeam),
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          color: winner == g.homeTeam
+                              ? Ms10Colors.gold
+                              : Ms10Colors.textPrimary,
+                          fontWeight: winner == g.homeTeam
+                              ? FontWeight.w800
+                              : FontWeight.normal)),
+                ),
+              ]),
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Text('${g.homeScore} - ${g.awayScore}',
                   style: TextStyle(
                       color: Ms10Colors.cyan, fontWeight: FontWeight.bold)),
             ),
             Expanded(
-              child: Text(_name(g.awayTeam),
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      color: winner == g.awayTeam
-                          ? Ms10Colors.gold
-                          : Ms10Colors.textPrimary,
-                      fontWeight: winner == g.awayTeam
-                          ? FontWeight.w800
-                          : FontWeight.normal)),
+              child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                Flexible(
+                  child: Text(_name(g.awayTeam),
+                      textAlign: TextAlign.end,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          color: winner == g.awayTeam
+                              ? Ms10Colors.gold
+                              : Ms10Colors.textPrimary,
+                          fontWeight: winner == g.awayTeam
+                              ? FontWeight.w800
+                              : FontWeight.normal)),
+                ),
+                const SizedBox(width: 6),
+                TeamLogo(url: g.awayLogo, name: _name(g.awayTeam), size: 24),
+              ]),
             ),
-            const SizedBox(width: 6),
-            TeamLogo(url: g.awayLogo, name: _name(g.awayTeam), size: 24),
           ]),
         ),
         if (caption.isNotEmpty) ...[

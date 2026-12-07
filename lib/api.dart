@@ -560,7 +560,7 @@ class EspnDetailApi {
         }
         h2hGames.add(H2HGame(
           id: (gm['id'] ?? '').toString(),
-          leagueAr: (gm['competitionName'] ?? '').toString(),
+          leagueAr: H2HApi.compAr((gm['competitionName'] ?? '').toString()),
           date: DateTime.tryParse((gm['date'] ?? gm['gameDate'] ?? '').toString()),
           homeTeam: homeT,
           awayTeam: awayT,
@@ -1934,9 +1934,52 @@ class H2HApi {
     if (s.contains('substitution')) return 'تبديل';
     if (s.contains('var')) return 'تقنية الفيديو';
     if (s.contains('kickoff') || s.contains('kick off')) return 'بداية المباراة';
-    if (s.contains('half')) return 'نهاية الشوط';
+    // The provider names both halves and both breaks, so match them before the
+    // generic "half" branch: "Start 2nd Half" is not the end of a half.
+    if (s.contains('start') && s.contains('half')) return 'بداية الشوط الثاني';
+    if (s.contains('end') && s.contains('2nd half')) return 'نهاية المباراة';
+    if (s.contains('halftime') || s.contains('half time')) {
+      return 'نهاية الشوط الأول';
+    }
     if (s.contains('full') || s.contains('end of')) return 'نهاية المباراة';
+    if (s.contains('half')) return 'نهاية الشوط';
     return t;
+  }
+
+  /// Competitions come from the provider in English with the season glued on
+  /// the front ("2025-26 English Premier League"). The row prints the Arabic
+  /// name the rest of the app uses; anything unrecognised keeps the provider's
+  /// own words rather than an invented translation.
+  static String compAr(String raw) {
+    final t = raw.replaceFirst(
+        RegExp(r'^\s*(\d{4}(\s*[-/]\s*\d{2,4})?)\s+'), '');
+    final k = t.trim().toLowerCase();
+    const map = {
+      'english premier league': 'الدوري الإنجليزي',
+      'english fa cup': 'كأس الاتحاد الإنجليزي',
+      'english league cup': 'كأس الرابطة الإنجليزية',
+      'english carabao cup': 'كأس الرابطة الإنجليزية',
+      'spanish laliga': 'الدوري الإسباني',
+      'spanish copa del rey': 'كأس ملك إسبانيا',
+      'italian serie a': 'الدوري الإيطالي',
+      'italian coppa italia': 'كأس إيطاليا',
+      'german bundesliga': 'الدوري الألماني',
+      'german dfb pokal': 'كأس ألمانيا',
+      'french ligue 1': 'الدوري الفرنسي',
+      'french coupe de france': 'كأس فرنسا',
+      'uefa champions league': 'دوري أبطال أوروبا',
+      'uefa europa league': 'الدوري الأوروبي',
+      'uefa europa conference league': 'دوري المؤتمر الأوروبي',
+      'uefa conference league': 'دوري المؤتمر الأوروبي',
+      'caf champions league': 'دوري أبطال إفريقيا',
+      'caf confederation cup': 'كأس الكونفيدرالية الإفريقية',
+      'club friendly': 'مباراة ودية',
+      'club friendlies': 'مباراة ودية',
+      'fifa club world cup': 'كأس العالم للأندية',
+      'saudi pro league': 'الدوري السعودي',
+      'egyptian premier league': 'الدوري المصري',
+    };
+    return map[k] ?? t;
   }
 }
 
