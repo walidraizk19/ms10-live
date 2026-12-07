@@ -379,46 +379,55 @@ class _ClubComparePageState extends State<ClubComparePage> {
           children: [
             Row(
               textDirection: TextDirection.rtl,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // Each score sits directly under the club that scored it, so
+                // there is nothing to work out. Two numbers in the middle with
+                // a club on either side was readable only if you already knew
+                // the result.
                 Expanded(
-                  child: Text(h.home,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.right,
-                      style: TextStyle(
-                          color: Ms10Colors.textPrimary,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(h.home,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.right,
+                          style: TextStyle(
+                              color: Ms10Colors.textPrimary,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 2),
+                      Text(h.homeScore,
+                          textDirection: TextDirection.ltr,
+                          style: TextStyle(
+                              color: Ms10Colors.textPrimary,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800)),
+                    ],
+                  ),
                 ),
-                const SizedBox(width: 6),
-                Text(h.homeScore,
-                    textDirection: TextDirection.ltr,
-                    style: TextStyle(
-                        color: Ms10Colors.textPrimary,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800)),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 5),
-                  child: Text('-',
-                      style: TextStyle(
-                          color: Ms10Colors.textFaint, fontSize: 12)),
-                ),
-                Text(h.awayScore,
-                    textDirection: TextDirection.ltr,
-                    style: TextStyle(
-                        color: Ms10Colors.textPrimary,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800)),
-                const SizedBox(width: 6),
                 Expanded(
-                  child: Text(h.away,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.left,
-                      style: TextStyle(
-                          color: Ms10Colors.textPrimary,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(h.away,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.left,
+                          style: TextStyle(
+                              color: Ms10Colors.textPrimary,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 2),
+                      Text(h.awayScore,
+                          textDirection: TextDirection.ltr,
+                          style: TextStyle(
+                              color: Ms10Colors.textPrimary,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800)),
+                    ],
+                  ),
                 ),
               ],
             ),
