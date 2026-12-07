@@ -324,7 +324,7 @@ class ClubMatchesPage extends StatelessWidget {
                   right: true, onTap: () => _openCompare(ctx, g, comp))),
           const SizedBox(width: 8),
           SizedBox(
-            width: 58,
+            width: 62,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -348,7 +348,12 @@ class ClubMatchesPage extends StatelessWidget {
                           fontSize: 10,
                           fontWeight: FontWeight.w700)),
                 const SizedBox(height: 2),
-                Row(
+                // Scaled down rather than allowed to overflow: the clock and
+                // the date together are wider than the column at a larger text
+                // scale, and a striped overflow is worse than a smaller date.
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     const _TickingClock(),
@@ -365,6 +370,7 @@ class ClubMatchesPage extends StatelessWidget {
                           fontWeight: FontWeight.w600),
                     ),
                   ],
+                  ),
                 ),
               ],
             ),
