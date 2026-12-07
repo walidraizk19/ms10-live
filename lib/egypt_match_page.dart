@@ -274,7 +274,7 @@ class _EgyptMatchPageState extends State<EgyptMatchPage> {
               ),
               child: Text(formation,
                   style: TextStyle(
-                      color: Ms10Colors.onGold,
+                      color: Ms10Colors.chipLabel,
                       fontWeight: FontWeight.bold,
                       fontSize: 12)),
             ),
@@ -355,7 +355,7 @@ class _EgyptMatchPageState extends State<EgyptMatchPage> {
             style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.bold,
-                color: sel ? Ms10Colors.onGold : Ms10Colors.textPrimary)),
+                color: sel ? Ms10Colors.chipLabel : Ms10Colors.textPrimary)),
       ),
     );
   }

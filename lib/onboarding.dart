@@ -212,7 +212,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.bold,
                                 color:
-                                    sel ? Ms10Colors.onGold : Ms10Colors.textPrimary,
+                                    sel ? Ms10Colors.chipLabel : Ms10Colors.textPrimary,
                               ),
                             ),
                           ],

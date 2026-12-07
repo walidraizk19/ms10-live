@@ -2191,7 +2191,7 @@ Widget playerPhoto(String url, String name, double r, {bool ring = true}) {
     alignment: Alignment.center,
     child: Text(initials.isEmpty ? '؟' : initials,
         style: TextStyle(
-            color: Ms10Colors.onGold,
+            color: Ms10Colors.chipLabel,
             fontWeight: FontWeight.bold,
             fontSize: r * 0.7)),
   );

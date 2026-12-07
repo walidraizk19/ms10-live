@@ -6,7 +6,12 @@ import 'theme.dart';
 class PulsingLiveDot extends StatefulWidget {
   final bool active;
   final double size;
-  const PulsingLiveDot({super.key, this.active = true, this.size = 8});
+
+  /// True when the dot sits on an accent fill (the selected tab), where a red
+  /// dot on a red accent would vanish.
+  final bool onAccent;
+  const PulsingLiveDot(
+      {super.key, this.active = true, this.size = 8, this.onAccent = false});
 
   @override
   State<PulsingLiveDot> createState() => _PulsingLiveDotState();
@@ -44,7 +49,9 @@ class _PulsingLiveDotState extends State<PulsingLiveDot>
 
   @override
   Widget build(BuildContext context) {
-    final color = widget.active ? Ms10Colors.liveRed : Ms10Colors.textFaint;
+    final color = !widget.active
+        ? Ms10Colors.textFaint
+        : (widget.onAccent ? Ms10Colors.liveDotOnAccent : Ms10Colors.liveRed);
     final box = widget.size * 2.6;
     return SizedBox(
       width: box,
@@ -149,7 +156,10 @@ class HomeSectionBar extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       if (entries[i].dot) ...[
-                        PulsingLiveDot(active: liveCount > 0, size: 7),
+                        PulsingLiveDot(
+                            active: liveCount > 0,
+                            size: 7,
+                            onAccent: index == i),
                         const SizedBox(width: 1),
                       ],
                       Flexible(

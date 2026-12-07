@@ -190,7 +190,7 @@ class _LiveTabState extends State<LiveTab> with AutomaticKeepAliveClientMixin {
             selectedColor: Ms10Colors.purple,
             backgroundColor: Ms10Colors.card,
             labelStyle: TextStyle(
-                color: _favOnly ? Ms10Colors.onGold : Ms10Colors.textMuted),
+                color: _favOnly ? Ms10Colors.chipLabel : Ms10Colors.textMuted),
             side: BorderSide.none,
           ),
         ),

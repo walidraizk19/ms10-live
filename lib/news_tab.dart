@@ -81,7 +81,7 @@ class _NewsTabState extends State<NewsTab> with AutomaticKeepAliveClientMixin {
                   selectedColor: Ms10Colors.purple,
                   backgroundColor: Ms10Colors.card,
                   labelStyle: TextStyle(
-                    color: sel ? Ms10Colors.onGold : Ms10Colors.textMuted,
+                    color: sel ? Ms10Colors.chipLabel : Ms10Colors.textMuted,
                   ),
                   side: BorderSide.none,
                 ),

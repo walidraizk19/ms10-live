@@ -27,6 +27,7 @@ class Ms10Palette {
     required this.liveRed,
     required this.win,
     required this.crestTile,
+    required this.chipLabel,
   });
 
   final String id;
@@ -47,6 +48,11 @@ class Ms10Palette {
   final Color kickoff;
   final Color liveRed;
   final Color win;
+
+  /// The label colour on an accent-filled chip. Gold ships with white labels
+  /// on its chips, so gold keeps white; the newer palettes use onAccent, which
+  /// is the colour that actually reads on their brighter accents.
+  final Color chipLabel;
 
   /// The tile a competition crest sits on. Provider logos are drawn for white
   /// backgrounds, so a white logo on a white surface disappears; the tile is
@@ -83,6 +89,7 @@ const Map<String, Ms10Palette> ms10Palettes = {
     liveRed: Color(0xFFFF4D6D),
     win: Color(0xFF35C46F),
     crestTile: Color(0x14FFFFFF),
+    chipLabel: Color(0xFFFFFFFF),
   ),
   'white': Ms10Palette(
     id: 'white',
@@ -104,6 +111,7 @@ const Map<String, Ms10Palette> ms10Palettes = {
     liveRed: Color(0xFFD7263D),
     win: Color(0xFF12874A),
     crestTile: Color(0xFF7C8698),
+    chipLabel: Color(0xFFFFFFFF),
   ),
   'blue': Ms10Palette(
     id: 'blue',
@@ -125,6 +133,7 @@ const Map<String, Ms10Palette> ms10Palettes = {
     liveRed: Color(0xFFFF4D6D),
     win: Color(0xFF35C46F),
     crestTile: Color(0x14FFFFFF),
+    chipLabel: Color(0xFF04121F),
   ),
   'red': Ms10Palette(
     id: 'red',
@@ -146,6 +155,7 @@ const Map<String, Ms10Palette> ms10Palettes = {
     liveRed: Color(0xFFFF6B6B),
     win: Color(0xFF35C46F),
     crestTile: Color(0x14FFFFFF),
+    chipLabel: Color(0xFF1A0505),
   ),
   'green': Ms10Palette(
     id: 'green',
@@ -167,6 +177,7 @@ const Map<String, Ms10Palette> ms10Palettes = {
     liveRed: Color(0xFFFF4D6D),
     win: Color(0xFF35C46F),
     crestTile: Color(0x14FFFFFF),
+    chipLabel: Color(0xFF04160B),
   ),
 };
 
@@ -200,6 +211,22 @@ class Ms10Colors {
   static Color get liveRed => palette.liveRed;
   static Color get win => palette.win;
   static Color get crestTile => palette.crestTile;
+
+  /// Label on an accent-filled chip.
+  static Color get chipLabel => palette.chipLabel;
+
+  /// The live dot when it sits on an accent fill. A red dot on a red accent
+  /// disappears, so where the accent sits in the same hue family as the live
+  /// red the dot takes the on-accent colour instead. Derived from the palette,
+  /// so a palette added later inherits the rule without being told.
+  static Color get liveDotOnAccent {
+    final a = HSVColor.fromColor(palette.accent);
+    final r = HSVColor.fromColor(palette.liveRed);
+    if (a.saturation < 0.35 || r.saturation < 0.35) return palette.liveRed;
+    var d = (a.hue - r.hue).abs();
+    if (d > 180) d = 360 - d;
+    return d < 28 ? palette.onAccent : palette.liveRed;
+  }
 
   /// Kickoff times: never tinted.
   static Color get kickoff => palette.kickoff;

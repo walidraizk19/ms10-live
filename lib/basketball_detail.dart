@@ -372,7 +372,7 @@ class _BasketballDetailPageState extends State<BasketballDetailPage> {
       alignment: Alignment.center,
       child: Text(initials.isEmpty ? '؟' : initials,
           style: TextStyle(
-              color: Ms10Colors.onGold,
+              color: Ms10Colors.chipLabel,
               fontWeight: FontWeight.bold,
               fontSize: r * 0.7)),
     );
@@ -491,7 +491,7 @@ class _BasketballDetailPageState extends State<BasketballDetailPage> {
         ),
         child: Text(name,
             style: TextStyle(
-                color: sel ? Ms10Colors.onGold : Ms10Colors.textMuted,
+                color: sel ? Ms10Colors.chipLabel : Ms10Colors.textMuted,
                 fontWeight: FontWeight.bold,
                 fontSize: 13)),
       ),
