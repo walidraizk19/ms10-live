@@ -1234,7 +1234,7 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
                               fontSize: 10,
                               fontWeight: FontWeight.w800,
                               color: i == 0
-                                  ? const Color(0xFF3A2A00)
+                                  ? Ms10Colors.onGold
                                   : Ms10Colors.textMuted)),
                     ),
                   ),
