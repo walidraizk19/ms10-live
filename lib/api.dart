@@ -1419,12 +1419,21 @@ class ClubHit {
   final String slug;
   final String logo;
   final bool egypt;
+  /// ESPN's own record of the same club. The Egyptian league numbers its clubs
+  /// its own way (kp3114), so the continental competitions, which only ESPN
+  /// carries, need the other id to be asked for.
+  final String espnId;
+  /// Every competition the club plays in this season, by slug. One club is one
+  /// entry in the search however many of these it has.
+  final List<String> comps;
   const ClubHit({
     required this.id,
     required this.name,
     this.slug = '',
     this.logo = '',
     this.egypt = false,
+    this.espnId = '',
+    this.comps = const [],
   });
 }
 
@@ -2048,12 +2057,19 @@ class ClubApi {
     final out = <ClubHit>[];
     for (final it in (data['items'] as List? ?? const [])) {
       final m = it as Map<String, dynamic>;
+      final comps = <String>[];
+      for (final c in (m['comps'] as List? ?? const [])) {
+        final s = ((c as Map)['slug'] ?? '').toString();
+        if (s.isNotEmpty && !comps.contains(s)) comps.add(s);
+      }
       out.add(ClubHit(
         id: (m['id'] ?? '').toString(),
         name: (m['name'] ?? '').toString(),
         slug: (m['slug'] ?? '').toString(),
         logo: (m['logo'] ?? '').toString(),
         egypt: m['egypt'] == true,
+        espnId: (m['espnId'] ?? '').toString(),
+        comps: comps,
       ));
     }
     return out;

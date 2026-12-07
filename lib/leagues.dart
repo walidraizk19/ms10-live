@@ -302,6 +302,8 @@ const _teamArRaw = <String, String>{
   'national bank of egypt': 'البنك الأهلي',
   'ceramica cleopatra': 'سيراميكا كليوباترا',
   'modern sport': 'مودرن سبورت',
+  'zed': 'زد إف سي',
+  'zed fc': 'زد إف سي',
   'zamalek sc': 'الزمالك',
   'esperance': 'الترجي',
   'esperance de tunis': 'الترجي',

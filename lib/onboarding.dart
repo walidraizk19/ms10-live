@@ -74,11 +74,20 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     } catch (_) {
       out.addAll(_egyptFallback);
     }
+    // One club is one entry. The Egyptian list already has Al Ahly, Zamalek
+    // and the rest; a CAF competition's ESPN list names the same clubs in
+    // English. The Arabic name table is the identity, so "Al Ahly" collapses
+    // into الأهلي while a club with no Arabic name on record (Al Ahli Tripoli)
+    // stays its own entry instead of being merged by a shared word.
+    final egyptAr = <String>{for (final t in out) t.nameAr};
     for (final slug in _leagues) {
       final def = leagues.firstWhere((l) => l.slug == slug);
       if (def.viaEgyptApi) continue;
       try {
-        out.addAll(await EspnDetailApi.teams(slug));
+        for (final t in await EspnDetailApi.teams(slug)) {
+          if (t.nameAr != t.name && egyptAr.contains(t.nameAr)) continue;
+          out.add(t);
+        }
       } catch (_) {}
     }
     if (mounted) {

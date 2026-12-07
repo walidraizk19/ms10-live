@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'api.dart';
 import 'club_page.dart';
+import 'leagues.dart';
 import 'theme.dart';
 
 /// Club search: type a name, get the club, open it.
@@ -172,7 +173,9 @@ class _SearchPageState extends State<SearchPage> {
           title: Text(c.name,
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
           subtitle: Text(
-            c.egypt ? 'الدوري المصري' : (c.slug.isEmpty ? 'المسابقة غير معروفة' : c.slug),
+            _competitions(c),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(color: Ms10Colors.textMuted, fontSize: 12),
           ),
           trailing: Icon(Icons.chevron_left, color: Ms10Colors.textMuted),
@@ -182,6 +185,27 @@ class _SearchPageState extends State<SearchPage> {
         );
       },
     );
+  }
+
+  /// One club, one row: the competitions it plays in are named on that row
+  /// instead of the club being listed again for each of them.
+  String _competitions(ClubHit c) {
+    final names = <String>[];
+    for (final slug in c.comps) {
+      final n = leagueNameAr(slug);
+      if (n.isNotEmpty && !names.contains(n)) names.add(n);
+    }
+    if (names.isEmpty) {
+      return c.egypt
+          ? 'الدوري المصري'
+          : (c.slug.isEmpty ? 'المسابقة غير معروفة' : c.slug);
+    }
+    // The row names the club's own competition and the continental one, the
+    // two the page is certain to have matches for. The rest of the list is
+    // ESPN's affiliation list, which carries competitions that are not being
+    // played this season, and a row must not advertise a section that opens
+    // empty.
+    return names.take(2).join(' · ');
   }
 
   Widget _monogram(String name) => Center(
