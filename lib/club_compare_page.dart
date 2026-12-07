@@ -151,14 +151,14 @@ class _ClubComparePageState extends State<ClubComparePage> {
         hs = await EgyptApi.squad(widget.homeName);
       } catch (_) {}
     } else {
-      hs = await EspnClubApi.squad(widget.slug, widget.homeId);
+      hs = await _squadFor(widget.homeId, widget.homeName);
     }
     if (_egy(widget.awayId)) {
       try {
         as = await EgyptApi.squad(widget.awayName);
       } catch (_) {}
     } else {
-      as = await EspnClubApi.squad(widget.slug, widget.awayId);
+      as = await _squadFor(widget.awayId, widget.awayName);
     }
     if (!mounted) return;
     setState(() {
@@ -170,6 +170,38 @@ class _ClubComparePageState extends State<ClubComparePage> {
       _h2hNote = note;
       _loading = false;
     });
+  }
+
+  /// A club's squad. The 365 route the Egyptian squads already use answers for
+  /// a foreign club too, with the same Arabic group titles and with player
+  /// photos; ESPN's own roster is the fallback when that route has nothing.
+  /// Player names stay as the source spells them either way.
+  Future<EgySquad?> _squadFor(String id, String name) async {
+    try {
+      final s = await ClubApi.squadOf(id, name, [widget.slug]);
+      if (s.groups.isNotEmpty) {
+        final groups = <EgySquadGroup>[];
+        var total = 0;
+        for (final g in s.groups) {
+          final players = <EgyPlayer>[
+            for (final p in g.players)
+              EgyPlayer(
+                id: '',
+                name: p.name,
+                jersey: p.jersey,
+                pos: '',
+                photo: p.photo,
+                age: 0,
+              ),
+          ];
+          if (players.isEmpty) continue;
+          total += players.length;
+          groups.add(EgySquadGroup(title: g.title, players: players));
+        }
+        if (groups.isNotEmpty) return EgySquad(groups: groups, total: total);
+      }
+    } catch (_) {}
+    return EspnClubApi.squad(widget.slug, id);
   }
 
   /// The two clubs' own lines out of the table. Names come from two different
@@ -210,7 +242,10 @@ class _ClubComparePageState extends State<ClubComparePage> {
           : ListView(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 28),
               children: [
-                _section('آخر ٥ مواجهات'),
+                // Not "آخر ٥": a pair that has met four times in this
+                // competition shows four, and the heading does not promise a
+                // number the source never had.
+                _section('آخر المواجهات'),
                 if (_h2h.isEmpty)
                   _empty(_h2hNote.isEmpty
                       ? 'مفيش مواجهات مسجّلة بين الفريقين'
