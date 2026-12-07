@@ -44,6 +44,14 @@ class _ClubPageState extends State<ClubPage> with SingleTickerProviderStateMixin
   /// One anchor per section, in the order of the labels.
   final List<GlobalKey> _secKeys = List.generate(4, (_) => GlobalKey());
 
+  /// The squad and the news are asked for here, in initState, before the page
+  /// has drawn a single crest. The calls that carry the words are in flight
+  /// first; the badges queue behind them.
+  late final Future<SquadData> _squadFuture =
+      fetchSquadData(widget.club, widget.club.slug);
+  late final Future<List<ClubNewsItem>> _newsFuture =
+      ClubApi.newsOf(widget.club.id, widget.club.name, [widget.club.slug]);
+
   @override
   void initState() {
     super.initState();
@@ -266,15 +274,13 @@ class _ClubPageState extends State<ClubPage> with SingleTickerProviderStateMixin
   }
 
   Widget _squad() => ClubSquadInline(
-        club: widget.club,
-        slug: _slug,
+        future: _squadFuture,
         limit: 8,
         onSeeAll: _openSquad,
       );
 
   Widget _news() => ClubNewsInline(
-        club: widget.club,
-        slug: _slug,
+        future: _newsFuture,
         limit: 3,
         onSeeAll: _openNews,
       );

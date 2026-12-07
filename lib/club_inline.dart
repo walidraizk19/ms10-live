@@ -383,82 +383,52 @@ class _InlineMatchRow extends StatelessWidget {
 
 // ---------- squad ---------------------------------------------------------
 
+class SquadRow {
+  final String group, name, jersey, photo;
+  const SquadRow(this.group, this.name, this.jersey, this.photo);
+}
+
+class SquadData {
+  final String coach;
+  final List<SquadRow> rows;
+  const SquadData(this.coach, this.rows);
+}
+
+/// The squad call, started by the page before it draws anything, so it is
+/// already in flight while the first crests are still queueing.
+Future<SquadData> fetchSquadData(ClubHit club, String slug) async {
+  if (club.egypt) {
+    final res = await EgyptApi.squad(club.name);
+    final rows = <SquadRow>[];
+    for (final g in res.groups) {
+      for (final p in g.players) {
+        rows.add(SquadRow(g.title, p.name, p.jersey, p.photo));
+      }
+    }
+    return SquadData('', rows);
+  }
+  final s = await ClubApi.squadOf(club.id, club.name, [slug]);
+  final rows = <SquadRow>[];
+  for (final g in s.groups) {
+    for (final p in g.players) {
+      rows.add(SquadRow(g.title, p.name, p.jersey, p.photo));
+    }
+  }
+  return SquadData(s.coachNameAr.isNotEmpty ? s.coachNameAr : s.coachName, rows);
+}
+
 /// The club's squad as it stands on the page: the coach, then the players in
 /// the order the source groups them. The full screen carries everyone.
-class ClubSquadInline extends StatefulWidget {
-  final ClubHit club;
-  final String slug;
+class ClubSquadInline extends StatelessWidget {
+  final Future<SquadData> future;
   final int limit;
   final VoidCallback onSeeAll;
   const ClubSquadInline({
     super.key,
-    required this.club,
-    required this.slug,
+    required this.future,
     required this.limit,
     required this.onSeeAll,
   });
-  @override
-  State<ClubSquadInline> createState() => _ClubSquadInlineState();
-}
-
-class _Row {
-  final String group, name, jersey, photo;
-  const _Row(this.group, this.name, this.jersey, this.photo);
-}
-
-class _ClubSquadInlineState extends State<ClubSquadInline> {
-  bool _loading = true;
-  bool _failed = false;
-  String _coach = '';
-  int _total = 0;
-  List<_Row> _rows = const [];
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    try {
-      if (widget.club.egypt) {
-        final res = await EgyptApi.squad(widget.club.name);
-        final rows = <_Row>[];
-        for (final g in res.groups) {
-          for (final p in g.players) {
-            rows.add(_Row(g.title, p.name, p.jersey, p.photo));
-          }
-        }
-        if (!mounted) return;
-        setState(() {
-          _rows = rows;
-          _total = rows.length;
-          _loading = false;
-        });
-        return;
-      }
-      final s = await ClubApi.squadOf(widget.club.id, widget.club.name, [widget.slug]);
-      final rows = <_Row>[];
-      for (final g in s.groups) {
-        for (final p in g.players) {
-          rows.add(_Row(g.title, p.name, p.jersey, p.photo));
-        }
-      }
-      if (!mounted) return;
-      setState(() {
-        _rows = rows;
-        _total = rows.length;
-        _coach = s.coachNameAr.isNotEmpty ? s.coachNameAr : s.coachName;
-        _loading = false;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _failed = true;
-        _loading = false;
-      });
-    }
-  }
 
   Widget _headed(String? count, Widget body) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -467,86 +437,89 @@ class _ClubSquadInlineState extends State<ClubSquadInline> {
               title: 'الفريق',
               icon: Icons.groups_outlined,
               trailing: count,
-              onSeeAll: widget.onSeeAll),
+              onSeeAll: onSeeAll),
           body,
         ],
       );
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) {
-      return _headed(null, const _SectionLoading());
-    }
-    if (_failed) {
-      return _headed(null, const ClubSectionNote('تعذر تحميل الفريق.'));
-    }
-    if (_rows.isEmpty && _coach.isEmpty) {
-      return _headed(
-          null, const ClubSectionNote('مفيش قايمة فريق متاحة للنادي ده.'));
-    }
-    final shown = _rows.take(widget.limit).toList();
-    final out = <Widget>[];
-    if (_coach.isNotEmpty) {
-      out.add(Container(
-        margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 2.5),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-        decoration: BoxDecoration(
-          color: Ms10Colors.cardRaised,
-          borderRadius: BorderRadius.circular(11),
-          border: Border.all(color: Ms10Colors.borderStrong),
-        ),
-        child: Row(children: [
-          Icon(Icons.sports_outlined, size: 16, color: Ms10Colors.cyan),
-          const SizedBox(width: 8),
-          Text('المدرب',
-              style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                  color: Ms10Colors.textFaint)),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(_coach,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: Ms10Colors.textPrimary)),
-          ),
-        ]),
-      ));
-    }
-    String lastGroup = _coach.isNotEmpty ? 'الجهاز الفني' : '';
-    for (final r in shown) {
-      if (r.group.isNotEmpty && r.group != lastGroup) {
-        lastGroup = r.group;
-        out.add(Padding(
-          padding: const EdgeInsets.fromLTRB(14, 10, 14, 3),
-          child: Text(r.group,
-              style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: Ms10Colors.textMuted)),
-        ));
-      }
-      out.add(_playerRow(r));
-    }
-    return _headed(
-        arabicCount(_total, 'لاعب', 'لاعبين', 'لاعب'),
-        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: out));
+    return FutureBuilder<SquadData>(
+      future: future,
+      builder: (_, snap) {
+        if (snap.hasError) {
+          return _headed(null, const ClubSectionNote('تعذر تحميل الفريق.'));
+        }
+        if (!snap.hasData) return _headed(null, const _SectionLoading());
+        final d = snap.data!;
+        if (d.rows.isEmpty && d.coach.isEmpty) {
+          return _headed(
+              null, const ClubSectionNote('مفيش قايمة فريق متاحة للنادي ده.'));
+        }
+        final shown = d.rows.take(limit).toList();
+        final out = <Widget>[];
+        if (d.coach.isNotEmpty) {
+          out.add(Container(
+            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 2.5),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: BoxDecoration(
+              color: Ms10Colors.cardRaised,
+              borderRadius: BorderRadius.circular(11),
+              border: Border.all(color: Ms10Colors.borderStrong),
+            ),
+            child: Row(children: [
+              Icon(Icons.sports_outlined, size: 16, color: Ms10Colors.cyan),
+              const SizedBox(width: 8),
+              Text('المدرب',
+                  style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: Ms10Colors.textFaint)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(d.coach,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: Ms10Colors.textPrimary)),
+              ),
+            ]),
+          ));
+        }
+        String lastGroup = d.coach.isNotEmpty ? 'الجهاز الفني' : '';
+        for (final r in shown) {
+          if (r.group.isNotEmpty && r.group != lastGroup) {
+            lastGroup = r.group;
+            out.add(Padding(
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 3),
+              child: Text(r.group,
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: Ms10Colors.textMuted)),
+            ));
+          }
+          out.add(_playerRow(r));
+        }
+        return _headed(
+            arabicCount(d.rows.length, 'لاعب', 'لاعبين', 'لاعب'),
+            Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch, children: out));
+      },
+    );
   }
 
-  Widget _playerRow(_Row r) {
+  Widget _playerRow(SquadRow r) {
     final initial = r.name.isEmpty ? '?' : r.name.substring(0, 1);
-    final fallback = Container(
-      color: Ms10Colors.surface,
-      alignment: Alignment.center,
-      child: Text(initial,
-          style: TextStyle(
-              color: Ms10Colors.textMuted,
-              fontSize: 12,
-              fontWeight: FontWeight.bold)),
-    );
+    Widget fallback() => Center(
+          child: Text(initial,
+              style: TextStyle(
+                  color: Ms10Colors.textMuted,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold)),
+        );
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 2.5),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
@@ -556,15 +529,17 @@ class _ClubSquadInlineState extends State<ClubSquadInline> {
         border: Border.all(color: Ms10Colors.border),
       ),
       child: Row(children: [
-        SizedBox(
-          width: 28,
-          height: 28,
-          child: ClipOval(
+        // A face comes from 365, on its own host: it never competes with the
+        // page's own calls, so it is not behind the gate.
+        ClipOval(
+          child: SizedBox(
+            width: 28,
+            height: 28,
             child: r.photo.isEmpty
-                ? fallback
+                ? fallback()
                 : Image.network(r.photo,
                     fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => fallback),
+                    errorBuilder: (_, __, ___) => fallback()),
           ),
         ),
         const SizedBox(width: 8),
@@ -595,52 +570,30 @@ class _ClubSquadInlineState extends State<ClubSquadInline> {
 
 // ---------- news ----------------------------------------------------------
 
-class ClubNewsInline extends StatefulWidget {
-  final ClubHit club;
-  final String slug;
+class ClubNewsInline extends StatelessWidget {
+  final Future<List<ClubNewsItem>> future;
   final int limit;
   final VoidCallback onSeeAll;
   const ClubNewsInline({
     super.key,
-    required this.club,
-    required this.slug,
+    required this.future,
     required this.limit,
     required this.onSeeAll,
   });
-  @override
-  State<ClubNewsInline> createState() => _ClubNewsInlineState();
-}
 
-class _ClubNewsInlineState extends State<ClubNewsInline> {
-  bool _loading = true;
-  bool _failed = false;
-  List<ClubNewsItem> _items = const [];
+  Widget _headed(String? count, Widget body) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ClubSectionHead(
+              title: 'الأخبار',
+              icon: Icons.newspaper_outlined,
+              trailing: count,
+              onSeeAll: onSeeAll),
+          body,
+        ],
+      );
 
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    try {
-      final items =
-          await ClubApi.newsOf(widget.club.id, widget.club.name, [widget.slug]);
-      if (!mounted) return;
-      setState(() {
-        _items = items;
-        _loading = false;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _failed = true;
-        _loading = false;
-      });
-    }
-  }
-
-  String _when(String iso) {
+  static String _when(String iso) {
     final d = DateTime.tryParse(iso)?.toLocal();
     if (d == null) return '';
     final diff = DateTime.now().difference(d);
@@ -650,34 +603,28 @@ class _ClubNewsInlineState extends State<ClubNewsInline> {
     return '${d.day}/${d.month}/${d.year}';
   }
 
-  Widget _headed(String? count, Widget body) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ClubSectionHead(
-              title: 'الأخبار',
-              icon: Icons.newspaper_outlined,
-              trailing: count,
-              onSeeAll: widget.onSeeAll),
-          body,
-        ],
-      );
-
   @override
   Widget build(BuildContext context) {
-    if (_loading) return _headed(null, const _SectionLoading());
-    if (_failed) {
-      return _headed(null, const ClubSectionNote('تعذر تحميل الأخبار.'));
-    }
-    if (_items.isEmpty) {
-      return _headed(
-          null, const ClubSectionNote('مفيش أخبار متاحة للنادي ده دلوقتي.'));
-    }
-    final shown = _items.take(widget.limit).toList();
-    return _headed(
-        arabicCount(_items.length, 'خبر', 'أخبار', 'خبر'),
-        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          for (final n in shown) _card(n),
-        ]));
+    return FutureBuilder<List<ClubNewsItem>>(
+      future: future,
+      builder: (_, snap) {
+        if (snap.hasError) {
+          return _headed(null, const ClubSectionNote('تعذر تحميل الأخبار.'));
+        }
+        if (!snap.hasData) return _headed(null, const _SectionLoading());
+        final items = snap.data!;
+        if (items.isEmpty) {
+          return _headed(
+              null, const ClubSectionNote('مفيش أخبار متاحة للنادي ده دلوقتي.'));
+        }
+        final shown = items.take(limit).toList();
+        return _headed(
+            arabicCount(items.length, 'خبر', 'أخبار', 'خبر'),
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (final n in shown) _card(n),
+            ]));
+      },
+    );
   }
 
   Widget _card(ClubNewsItem n) => Container(
