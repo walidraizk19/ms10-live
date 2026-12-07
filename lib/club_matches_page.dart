@@ -102,6 +102,7 @@ class ClubMatchesPage extends StatelessWidget {
               borderRadius: BorderRadius.circular(7),
             ),
             child: Image.network(logo,
+                fit: BoxFit.contain,
                 errorBuilder: (_, __, ___) => const SizedBox.shrink()),
           ),
         const SizedBox(width: 8),
@@ -138,6 +139,34 @@ class ClubMatchesPage extends StatelessWidget {
     return false;
   }
 
+  /// A crest always sits in a shaped bed. Without one, an image that arrives
+  /// taller or wider than the box draws as a sliver, and a missing crest leaves
+  /// a bare letter floating in the row - both read as a broken widget rather
+  /// than a club with no badge.
+  Widget _crest(String url, String name) {
+    // Arabic club names mostly start with the article, and a lone alef is a
+    // bare vertical stroke that reads as a broken image rather than a letter.
+    var n = name.trim();
+    if (n.startsWith('ال') && n.length > 3) n = n.substring(2);
+    final letter = n.isEmpty ? '?' : n.substring(0, 1);
+    final style = TextStyle(
+        color: Ms10Colors.textMuted, fontSize: 13, fontWeight: FontWeight.bold);
+    return Container(
+      width: 30,
+      height: 30,
+      decoration: BoxDecoration(
+        color: Ms10Colors.surface,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: url.isEmpty
+          ? Center(child: Text(letter, style: style))
+          : Image.network(url,
+              fit: BoxFit.contain,
+              errorBuilder: (_, __, ___) => Center(child: Text(letter, style: style))),
+    );
+  }
+
   /// One match. The club's own score is always the left number and a win, draw
   /// or loss tag says whose it is, so "2-1" never leaves you guessing.
   Widget _matchRow(ClubGame g) {
@@ -145,7 +174,8 @@ class ClubMatchesPage extends StatelessWidget {
     // ESPN names African and South American opponents in Latin script. The
     // Arabic table turns the ones it knows into Arabic; a name it does not
     // know stays as the provider gave it rather than being guessed.
-    final oppName = teamNameAr(isHome ? g.awayName : g.homeName);
+    final oppRaw = isHome ? g.awayName : g.homeName;
+    final oppName = teamNameAr(oppRaw);
     final oppCrest = isHome ? g.awayLogo : g.homeLogo;
     final sf = isHome ? g.homeScore : g.awayScore;
     final sa = isHome ? g.awayScore : g.homeScore;
@@ -172,9 +202,12 @@ class ClubMatchesPage extends StatelessWidget {
     // ESPN leaves the logo empty for a lot of African clubs; 365 answers by
     // name, and when neither has one the monogram stands in - never another
     // club's badge.
+    // 365 answers a crest for the name it uses, which is the provider's own
+    // Latin name: asking with the Arabic form it does not know returns nothing
+    // and the row falls back to a monogram for a club that has a crest.
     final badge = oppCrest.isNotEmpty
         ? oppCrest
-        : '$kServerBase/api/crest365?team=${Uri.encodeComponent(oppName)}';
+        : '$kServerBase/api/crest365?team=${Uri.encodeComponent(oppRaw)}';
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -187,20 +220,7 @@ class ClubMatchesPage extends StatelessWidget {
                 : Ms10Colors.border),
       ),
       child: Row(children: [
-        SizedBox(
-          width: 28,
-          height: 28,
-          child: Image.network(proxiedImageUrl(badge),
-              errorBuilder: (_, __, ___) => Center(
-                    child: Text(
-                      oppName.isEmpty ? '?' : oppName.substring(0, 1),
-                      style: TextStyle(
-                          color: Ms10Colors.textMuted,
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold),
-                    ),
-                  )),
-        ),
+        _crest(proxiedImageUrl(badge), oppName),
         const SizedBox(width: 10),
         Expanded(
           child: Column(
