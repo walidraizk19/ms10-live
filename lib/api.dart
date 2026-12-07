@@ -2080,9 +2080,15 @@ class ClubApi {
   /// whichever id the app is holding (the search id, the Egyptian feed's id or
   /// ESPN's) to one record, so the page draws the same club from any entry
   /// point and its name is the Arabic one the server owns.
-  static Future<ClubPageData> page(String id, List<String> slugs) async {
+  /// [name] is the club the app is asking about. The server uses it to check
+  /// that an id really is that club: an id from another provider's id space can
+  /// land on an ESPN team that is a different club, and a wrong page is worse
+  /// than an honest gap.
+  static Future<ClubPageData> page(String id, List<String> slugs,
+      {String name = ''}) async {
     if (id.isEmpty) return const ClubPageData('', false, const []);
     final url = '$kServerBase/api/club?id=${Uri.encodeQueryComponent(id)}'
+        '${name.isEmpty ? '' : '&name=${Uri.encodeQueryComponent(name)}'}'
         '&slugs=${Uri.encodeQueryComponent(slugs.join(','))}';
     final res =
         await http.get(Uri.parse(url)).timeout(const Duration(seconds: 25));
@@ -2128,12 +2134,13 @@ class ClubApi {
 
   /// Every competition ESPN lists the club in, friendlies and women's sides
   /// already dropped by the server.
-  static Future<List<String>> leagueList(String id) async {
+  static Future<List<String>> leagueList(String id, {String name = ''}) async {
     if (id.isEmpty) return const [];
     try {
       final res = await http
-          .get(Uri.parse(
-              '$kServerBase/api/club/leagues?id=${Uri.encodeQueryComponent(id)}'))
+          .get(Uri.parse('$kServerBase/api/club/leagues'
+              '?id=${Uri.encodeQueryComponent(id)}'
+              '${name.isEmpty ? '' : '&name=${Uri.encodeQueryComponent(name)}'}'))
           .timeout(const Duration(seconds: 15));
       if (res.statusCode != 200) return const [];
       final data =

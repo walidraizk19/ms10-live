@@ -8,6 +8,12 @@ import 'theme.dart';
 /// The Egyptian league and its competitions, from koraplus through our server.
 /// One section per competition: its own logo, its real name (with koraplus's
 /// label underneath when the sponsor name differs), and its fixtures.
+/// True when the source sent no score for a match: empty, or a bare dash.
+bool _noScore(String v) {
+  final t = v.trim();
+  return t.isEmpty || t == '-' || t == '\u2013' || t == '\u2014';
+}
+
 class EgyptLeaguePage extends StatefulWidget {
   /// QA: ?demo=egypt&cid=215 opens a single competition, which is how each one
   /// gets its own screenshot.
@@ -213,7 +219,13 @@ class _EgyptLeaguePageState extends State<EgyptLeaguePage> {
             // Forced left-to-right: in an Arabic paragraph the dash between
             // two digits reorders, which made "1 - 0" read as "0 - 1".
             Text(
-              done || live ? '${f.homeScore} - ${f.awayScore}' : f.timeLabel,
+              done || live
+                  ? (_noScore(f.homeScore) || _noScore(f.awayScore)
+                      // A finished match the source sends no score for says so
+                      // in words; a bare dash reads as zero, or as a glitch.
+                      ? 'بدون نتيجة'
+                      : '${f.homeScore} - ${f.awayScore}')
+                  : f.timeLabel,
               textDirection: TextDirection.ltr,
               style: TextStyle(
                 fontSize: done || live ? 15 : 13,

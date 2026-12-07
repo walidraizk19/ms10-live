@@ -36,13 +36,24 @@ class ClubMatchesPage extends StatelessWidget {
           ? Center(
               child: Padding(
                 padding: const EdgeInsets.all(28),
-                child: Text(
-                  upcoming
-                      ? 'مفيش مباريات قادمة معروفة للنادي ده'
-                      : 'مفيش مباريات سابقة معروفة للنادي ده',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Ms10Colors.textMuted),
-                ),
+                child: Column(children: [
+                  Text(
+                    upcoming
+                        ? 'مفيش مباريات قادمة معروفة للنادي ده'
+                        : 'مفيش مباريات سابقة معروفة للنادي ده',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Ms10Colors.textMuted),
+                  ),
+                  // The second line names the source, so an empty list reads as
+                  // "the feed has none" rather than "this club has none".
+                  const SizedBox(height: 6),
+                  Text('المصدر مش ناقل مباريات النادي ده في البطولات اللي بيلعب فيها حاليًا.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          color: Ms10Colors.textMuted,
+                          fontSize: 12,
+                          height: 1.5)),
+                ]),
               ),
             )
           : ListView.builder(

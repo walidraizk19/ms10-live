@@ -116,7 +116,8 @@ class _ClubPageState extends State<ClubPage> with SingleTickerProviderStateMixin
         for (final x in widget.club.comps)
           if (x != widget.club.slug) x,
       ];
-      final data = await ClubApi.page(widget.club.id, slugs);
+      final data =
+          await ClubApi.page(widget.club.id, slugs, name: widget.club.name);
       if (!mounted) return;
       setState(() {
         if (data.nameAr.isNotEmpty) _serverName = data.nameAr;
@@ -156,7 +157,7 @@ class _ClubPageState extends State<ClubPage> with SingleTickerProviderStateMixin
           else if (_failed)
             _note('تعذر تحميل مباريات النادي')
           else if (_noCompetition)
-            _note('مش لاقيين مسابقة للنادي ده'),
+            _gapNote(),
         ],
       ),
     );
@@ -352,6 +353,25 @@ class _ClubPageState extends State<ClubPage> with SingleTickerProviderStateMixin
       ),
     ));
   }
+
+  /// The honest gap: the club is real, the competition is not something we can
+  /// source. Same idea as the empty competition state - name the gap, never
+  /// fill it with a competition that may belong to someone else.
+  Widget _gapNote() => Padding(
+        padding: const EdgeInsets.fromLTRB(28, 28, 28, 8),
+        child: Column(children: [
+          Text('مش متاح',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  color: Ms10Colors.textPrimary,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          Text('المصدر مش بيربط النادي ده ببطولة، ومش بنعرض بطولة مش متأكدين منها.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Ms10Colors.textMuted, height: 1.5)),
+        ]),
+      );
 
   Widget _note(String t) => Padding(
         padding: const EdgeInsets.all(28),
