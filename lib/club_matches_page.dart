@@ -1,4 +1,5 @@
-import 'dart:ui' as ui;
+import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -43,9 +44,14 @@ class ClubMatchesPage extends StatelessWidget {
                 ),
               ),
             )
-          : ListView(
+          : ListView.builder(
               padding: const EdgeInsets.only(top: 8, bottom: 28),
-              children: rows,
+              // No cache extent: a row that leaves the screen is disposed, and
+              // its clock stops with it. Ten rows of spare cache would mean ten
+              // clocks ticking where nobody can see them.
+              cacheExtent: 0,
+              itemCount: rows.length,
+              itemBuilder: (_, i) => rows[i],
             ),
     );
   }
@@ -172,22 +178,75 @@ class ClubMatchesPage extends StatelessWidget {
     );
   }
 
-  /// One match. The club's own score is always the left number and a win, draw
-  /// or loss tag says whose it is, so "2-1" never leaves you guessing.
+  /// One side of a match row: the crest at the outer edge, the name beside it,
+  /// hugging the edge it belongs to so the two names never crowd the middle.
+  /// A long name is allowed a second line rather than being cut: a truncated
+  /// club name is the one thing that reads as broken here.
+  Widget _side(String name, String crest, {required bool right}) {
+    // One line, scaled down when it would not fit. A club name that wraps
+    // pushes the row taller and one that is cut reads as broken; a name a
+    // little smaller than its neighbour reads as a long name.
+    final label = Flexible(
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: right ? Alignment.centerRight : Alignment.centerLeft,
+        child: Text(
+          name,
+          maxLines: 1,
+          softWrap: false,
+          style: TextStyle(
+              color: Ms10Colors.textPrimary,
+              fontSize: 13,
+              fontWeight: FontWeight.w700),
+        ),
+      ),
+    );
+    final badge = _crest(crest, name);
+    const gap = SizedBox(width: 6);
+    return Row(
+      // The row is laid out right to left in both halves so the home side
+      // keeps the right edge whatever the ambient direction is.
+      textDirection: TextDirection.rtl,
+      mainAxisAlignment:
+          right ? MainAxisAlignment.start : MainAxisAlignment.end,
+      children:
+          right ? [badge, gap, label] : [label, gap, badge],
+    );
+  }
+
+  /// One match, both clubs on the row: the home side on the right, the away
+  /// side on the left, the time (or the score once it is played) in the middle
+  /// and the date under it. Position now says who is home, so the row no
+  /// longer carries a "ضد" or "خارج" prefix.
   Widget _matchRow(ClubGame g) {
     final isHome = _isHome(g);
     // ESPN names African and South American opponents in Latin script. The
     // Arabic table turns the ones it knows into Arabic; a name it does not
     // know stays as the provider gave it rather than being guessed.
-    final oppRaw = isHome ? g.awayName : g.homeName;
-    final oppName = teamNameAr(oppRaw);
-    final oppCrest = isHome ? g.awayLogo : g.homeLogo;
+    String ar(String raw) {
+      final t = teamNameAr(raw);
+      return t.isNotEmpty ? t : raw;
+    }
+
+    // A crest comes from the club's own record first. ESPN leaves it empty for
+    // a lot of African clubs, 365 answers by the provider's Latin name, and a
+    // monogram stands in when neither has one - never another club's badge.
+    String crestFor(String logo, String raw, bool ours) {
+      if (logo.isNotEmpty) return logo;
+      if (ours && club.logo.isNotEmpty) return club.logo;
+      if (raw.isEmpty) return '';
+      return '$kServerBase/api/crest365?team=${Uri.encodeComponent(raw)}';
+    }
+
+    final homeName = ar(g.homeName);
+    final awayName = ar(g.awayName);
     final sf = isHome ? g.homeScore : g.awayScore;
     final sa = isHome ? g.awayScore : g.homeScore;
     final d = g.dateUtc.toLocal();
     final date = '${d.day}/${d.month}';
-    final time =
-        d.hour.toString().padLeft(2, '0') + ':' + d.minute.toString().padLeft(2, '0');
+    final time = d.hour.toString().padLeft(2, '0') +
+        ':' +
+        d.minute.toString().padLeft(2, '0');
     final played = !upcoming && sf.isNotEmpty && sa.isNotEmpty;
     final f = int.tryParse(sf);
     final a = int.tryParse(sa);
@@ -204,18 +263,18 @@ class ClubMatchesPage extends StatelessWidget {
         tag = 'تعادل';
       }
     }
-    // ESPN leaves the logo empty for a lot of African clubs; 365 answers by
-    // name, and when neither has one the monogram stands in - never another
-    // club's badge.
-    // 365 answers a crest for the name it uses, which is the provider's own
-    // Latin name: asking with the Arabic form it does not know returns nothing
-    // and the row falls back to a monogram for a club that has a crest.
-    final badge = oppCrest.isNotEmpty
-        ? oppCrest
-        : '$kServerBase/api/crest365?team=${Uri.encodeComponent(oppRaw)}';
+    // The score is positional: each number belongs to the club drawn on that
+    // side, and the away side is the left one, so the left number is the away
+    // club's goals. That also gives home-first ordering for free.
+    final scoreLine = g.awayScore.isNotEmpty && g.homeScore.isNotEmpty
+        ? '${g.awayScore} - ${g.homeScore}'
+        : '';
+    final middle = g.state == 'in'
+        ? (scoreLine.isNotEmpty ? scoreLine : 'مباشر')
+        : (played ? scoreLine : time);
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
       decoration: BoxDecoration(
         color: Ms10Colors.card,
         borderRadius: BorderRadius.circular(12),
@@ -224,56 +283,182 @@ class ClubMatchesPage extends StatelessWidget {
                 ? Ms10Colors.liveRed.withValues(alpha: 0.5)
                 : Ms10Colors.border),
       ),
-      child: Row(children: [
-        _crest(proxiedImageUrl(badge), oppName),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('${isHome ? 'ضد' : 'خارج'} $oppName',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+      child: Row(
+        textDirection: TextDirection.rtl,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+              child: _side(homeName,
+                  proxiedImageUrl(crestFor(g.homeLogo, g.homeName, isHome)),
+                  right: true)),
+          const SizedBox(width: 8),
+          SizedBox(
+            width: 58,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  middle,
+                  // The dash between two digits reorders them in an Arabic
+                  // paragraph; the club's own score stays the left number.
+                  textDirection: TextDirection.ltr,
+                  textAlign: TextAlign.center,
                   style: TextStyle(
-                      color: Ms10Colors.textPrimary,
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700)),
-              const SizedBox(height: 2),
-              Text(
-                  g.state == 'in'
-                      ? 'مباشر'
-                      : (upcoming ? '$date • $time' : date),
-                  // "8/1" reads as "1/8" inside an Arabic paragraph: the slash
-                  // lets the two numbers swap places. The date is Latin text,
-                  // so it is laid out left to right on its own.
-                  textDirection: g.state == 'in' ? null : ui.TextDirection.ltr,
-                  style: TextStyle(color: Ms10Colors.textFaint, fontSize: 11)),
-            ],
+                      color: g.state == 'in'
+                          ? Ms10Colors.liveRed
+                          : Ms10Colors.textPrimary,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13.5),
+                ),
+                if (tag.isNotEmpty)
+                  Text(tag,
+                      style: TextStyle(
+                          color: tagColor,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700)),
+                const SizedBox(height: 2),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const _TickingClock(),
+                    const SizedBox(width: 4),
+                    Text(
+                      date,
+                      // "8/1" reads as "1/8" inside an Arabic paragraph: the
+                      // slash lets the two numbers swap places, so the date is
+                      // laid out left to right on its own.
+                      textDirection: TextDirection.ltr,
+                      style: TextStyle(
+                          color: Ms10Colors.textMuted,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-        ),
-        if (played)
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                '$sf - $sa',
-                // The dash between two digits reorders them in an Arabic
-                // paragraph; the club's own score is always the left number.
-                textDirection: ui.TextDirection.ltr,
-                style: TextStyle(
-                    color: Ms10Colors.textPrimary,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 14),
-              ),
-              if (tag.isNotEmpty)
-                Text(tag,
-                    style: TextStyle(
-                        color: tagColor,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700)),
-            ],
-          ),
-      ]),
+          const SizedBox(width: 8),
+          Expanded(
+              child: _side(awayName,
+                  proxiedImageUrl(crestFor(g.awayLogo, g.awayName, !isHome)),
+                  right: false)),
+        ],
+      ),
     );
   }
+}
+
+/// One tick for every clock on the page. A row subscribes when it is built and
+/// drops out when it is disposed, and the timer itself is cancelled when the
+/// last one is gone, so a list nobody is looking at costs nothing at all.
+class _ClockTick {
+  _ClockTick._();
+  static final ValueNotifier<int> seconds = ValueNotifier<int>(_now());
+  static Timer? _timer;
+  static int _listeners = 0;
+
+  static int _now() {
+    final n = DateTime.now();
+    return n.hour * 3600 + n.minute * 60 + n.second;
+  }
+
+  static void subscribe() {
+    _listeners++;
+    _timer ??= Timer.periodic(const Duration(seconds: 1), (_) {
+      seconds.value = _now();
+    });
+  }
+
+  static void unsubscribe() {
+    _listeners--;
+    if (_listeners <= 0) {
+      _listeners = 0;
+      _timer?.cancel();
+      _timer = null;
+    }
+  }
+}
+
+/// The small clock beside the date. It listens to the shared tick, so only this
+/// 12px box is rebuilt each second, not the row around it.
+class _TickingClock extends StatefulWidget {
+  const _TickingClock();
+
+  @override
+  State<_TickingClock> createState() => _TickingClockState();
+}
+
+class _TickingClockState extends State<_TickingClock> {
+  @override
+  void initState() {
+    super.initState();
+    _ClockTick.subscribe();
+  }
+
+  @override
+  void dispose() {
+    _ClockTick.unsubscribe();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: _ClockTick.seconds,
+      builder: (_, s, __) => SizedBox(
+        width: 12,
+        height: 12,
+        child: CustomPaint(painter: _ClockFacePainter(s)),
+      ),
+    );
+  }
+}
+
+class _ClockFacePainter extends CustomPainter {
+  final int secondsOfDay;
+  const _ClockFacePainter(this.secondsOfDay);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = Offset(size.width / 2, size.height / 2);
+    final r = size.width / 2 - 0.5;
+    canvas.drawCircle(
+        c,
+        r,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1
+          ..color = Ms10Colors.textFaint);
+    Offset hand(double angle, double len) =>
+        Offset(math.cos(angle), math.sin(angle)) * len;
+    final hour = (secondsOfDay / 43200) * 2 * math.pi - math.pi / 2;
+    final minute = ((secondsOfDay % 3600) / 3600) * 2 * math.pi - math.pi / 2;
+    final second = ((secondsOfDay % 60) / 60) * 2 * math.pi - math.pi / 2;
+    canvas.drawLine(
+        c,
+        c + hand(hour, r * 0.48),
+        Paint()
+          ..strokeWidth = 1.4
+          ..strokeCap = StrokeCap.round
+          ..color = Ms10Colors.textMuted);
+    canvas.drawLine(
+        c,
+        c + hand(minute, r * 0.76),
+        Paint()
+          ..strokeWidth = 1.1
+          ..strokeCap = StrokeCap.round
+          ..color = Ms10Colors.textMuted);
+    canvas.drawLine(
+        c,
+        c + hand(second, r * 0.86),
+        Paint()
+          ..strokeWidth = 0.6
+          ..strokeCap = StrokeCap.round
+          ..color = Ms10Colors.textFaint);
+  }
+
+  @override
+  bool shouldRepaint(_ClockFacePainter old) =>
+      old.secondsOfDay != secondsOfDay;
 }
