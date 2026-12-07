@@ -275,11 +275,15 @@ class _HomeShellState extends State<HomeShell> {
                 )));
       });
     }
-    if (Uri.base.queryParameters['demo'] == 'tournament') {
+    // Only when a slug is given: this block used to default to the Club World
+    // Cup, so ?demo=tournament&league=N always ended up on that page no matter
+    // which index was asked for.
+    if (Uri.base.queryParameters['demo'] == 'tournament' &&
+        (Uri.base.queryParameters['slug'] ?? '').isNotEmpty) {
       final qp = Uri.base.queryParameters;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        final def = leagueDef(qp['slug'] ?? 'fifa.cwc');
+        final def = leagueDef(qp['slug']!);
         if (def == null) return;
         Navigator.of(context).push(
             MaterialPageRoute(builder: (_) => TournamentPage(league: def)));
