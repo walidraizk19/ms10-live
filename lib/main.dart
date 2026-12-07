@@ -27,6 +27,7 @@ import 'news_tab.dart';
 import 'standings_tab.dart';
 import 'tennis.dart';
 import 'theme_settings.dart';
+import 'club_compare_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -105,6 +106,24 @@ class _HomeShellState extends State<HomeShell> {
                 : CafCompetitionPage(
                     id: int.tryParse(qp['id'] ?? '') ?? 624,
                     nameAr: qp['name'] ?? 'دوري أبطال إفريقيا')));
+      });
+    }
+    if (Uri.base.queryParameters['demo'] == 'compare') {
+      // QA: ?demo=compare&event=..&comp=..&hid=..&hname=..&aid=..&aname=..
+      final qp = Uri.base.queryParameters;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => ClubComparePage(
+                  compName: qp['comp'] ?? '',
+                  fixtureId: qp['event'] ?? '',
+                  homeId: qp['hid'] ?? '',
+                  homeName: qp['hname'] ?? '',
+                  awayId: qp['aid'] ?? '',
+                  awayName: qp['aname'] ?? '',
+                  date: qp['date'] ?? '',
+                  time: qp['time'] ?? '',
+                )));
       });
     }
     if (Uri.base.queryParameters['demo'] == 'tournament') {
