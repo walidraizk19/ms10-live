@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'club_inline.dart';
 import 'club_matches_page.dart';
 import 'club_sections.dart';
 import 'detail.dart' show proxiedImageUrl;
@@ -10,10 +11,15 @@ import 'theme.dart';
 
 /// A club page: its crest, who it is, and everything it has this season.
 ///
-/// Layout is the same from every entry point - the crest big and centred, the
-/// name under it, the biography under that, then the club's upcoming matches,
-/// its previous ones, its squad and its news, each grouped under the
-/// competition it belongs to.
+/// The page reads top to bottom. The crest and the name, the biography
+/// straight under them, then the four labels - القادمة، السابقة، الفريق،
+/// الأخبار - and under those the four sections themselves, open, one after
+/// another. The labels are labels: nothing is hidden behind them, and tapping
+/// one only scrolls the page to its section.
+///
+/// The competition the club plays in sits behind all of it as a watermark, and
+/// every piece of text on the page sits either on the base colour or on an
+/// opaque card, so the crest never comes between the reader and a word.
 class ClubPage extends StatefulWidget {
   final ClubHit club;
   const ClubPage({super.key, required this.club});
@@ -34,6 +40,9 @@ class _ClubPageState extends State<ClubPage> with SingleTickerProviderStateMixin
   /// must never be titled with ESPN's Latin spelling.
   String _serverName = '';
   int _shown = 0;
+
+  /// One anchor per section, in the order of the labels.
+  final List<GlobalKey> _secKeys = List.generate(4, (_) => GlobalKey());
 
   @override
   void initState() {
@@ -138,46 +147,166 @@ class _ClubPageState extends State<ClubPage> with SingleTickerProviderStateMixin
   String get _displayName =>
       _serverName.isNotEmpty ? _serverName : widget.club.name;
 
+  /// The crest that sits behind the page: the competition's own when the
+  /// source that owns the competition sends one, otherwise the app's league
+  /// table. Never a club crest - the club's own badge is in the header.
+  String _bgLogo() {
+    for (final c in _comps) {
+      if (c.logo.isNotEmpty) return c.logo;
+    }
+    final def = leagueDef(_slug);
+    return def?.logoUrl ?? '';
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text(_displayName)),
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: 28),
+      body: Stack(
         children: [
-          _header(),
-          _tileRow(),
-          _bioCard(),
-          if (_loading)
-            Padding(
-              padding: EdgeInsets.all(24),
-              child:
-                  Center(child: CircularProgressIndicator(color: Ms10Colors.cyan)),
-            )
-          else if (_failed)
-            _note('تعذر تحميل مباريات النادي')
-          else if (_noCompetition)
-            _gapNote(),
+          _background(),
+          ListView(
+            padding: const EdgeInsets.only(bottom: 28),
+            children: [
+              _header(),
+              _bioCard(),
+              _tileRow(),
+              _section(0, 'القادمة', Icons.event_available_outlined,
+                  _matches(true), withHead: !_matchesInline),
+              _section(1, 'السابقة', Icons.history, _matches(false),
+                  withHead: !_matchesInline),
+              _section(2, 'الفريق', Icons.groups_outlined, _squad()),
+              _section(3, 'الأخبار', Icons.newspaper_outlined, _news()),
+            ],
+          ),
         ],
       ),
     );
   }
 
+  /// The competition crest behind the page, faded into the base colour before
+  /// any text arrives. It is a watermark, not a wall: the top of the page shows
+  /// it, and by the time the sections start the page is the plain base colour
+  /// again, so nothing is read through an image.
+  Widget _background() {
+    final logo = _bgLogo();
+    if (logo.isEmpty) return const SizedBox.shrink();
+    final bg = Ms10Colors.bg;
+    return Positioned.fill(
+      child: IgnorePointer(
+        child: Stack(
+          children: [
+            Positioned(
+              top: -16,
+              left: 0,
+              right: 0,
+              child: Opacity(
+                opacity: 0.26,
+                child: Image.network(
+                  logo,
+                  height: 260,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                ),
+              ),
+            ),
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      bg.withValues(alpha: 0.35),
+                      bg.withValues(alpha: 0.80),
+                      bg,
+                      bg,
+                    ],
+                    stops: const [0.0, 0.20, 0.34, 1.0],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// True while the club's competitions are still loading, or when they could
+  /// not be loaded: then the page draws the head itself and the inline section
+  /// is not there to draw its own.
+  bool get _matchesInline => !_loading && !_failed && !_noCompetition;
+
+  Widget _section(int i, String title, IconData icon, Widget body,
+      {bool withHead = false}) {
+    return Column(
+      key: _secKeys[i],
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (withHead) ClubSectionHead(title: title, icon: icon),
+        body,
+      ],
+    );
+  }
+
+  Widget _matches(bool upcoming) {
+    if (_loading) return const _SectionLoadingRow();
+    if (_failed) return const ClubSectionNote('تعذر تحميل مباريات النادي.');
+    if (_noCompetition) return _gapNote();
+    return ClubMatchesInline(
+      club: widget.club,
+      comps: _comps,
+      upcoming: upcoming,
+      limit: upcoming ? 6 : 5,
+      title: upcoming ? 'القادمة' : 'السابقة',
+      icon: upcoming ? Icons.event_available_outlined : Icons.history,
+      onSeeAll: () => _openMatches(upcoming),
+    );
+  }
+
+  Widget _squad() => ClubSquadInline(
+        club: widget.club,
+        slug: _slug,
+        limit: 8,
+        onSeeAll: _openSquad,
+      );
+
+  Widget _news() => ClubNewsInline(
+        club: widget.club,
+        slug: _slug,
+        limit: 3,
+        onSeeAll: _openNews,
+      );
+
   Widget _header() => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 24, 16, 14),
+        padding: const EdgeInsets.fromLTRB(16, 22, 16, 8),
         child: Column(children: [
-          SizedBox(
-            width: 96,
-            height: 96,
-            child: widget.club.logo.isEmpty
-                ? _initial()
-                : Image.network(proxiedImageUrl(widget.club.logo),
-                    width: 96,
-                    height: 96,
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, __, ___) => _initial()),
+          // The crest sits in its own dark bed: the competition's watermark is
+          // behind the header, and a badge drawn straight on top of it loses
+          // its edge. The bed separates the two without hiding the watermark.
+          Container(
+            width: 108,
+            height: 108,
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: Ms10Colors.surface,
+              shape: BoxShape.circle,
+              border: Border.all(color: Ms10Colors.borderStrong),
+            ),
+            child: SizedBox(
+              width: 92,
+              height: 92,
+              child: widget.club.logo.isEmpty
+                  ? _initial()
+                  : Image.network(proxiedImageUrl(widget.club.logo),
+                      width: 92,
+                      height: 92,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, __, ___) => _initial()),
+            ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Text(
             _displayName,
             textAlign: TextAlign.center,
@@ -196,21 +325,6 @@ class _ClubPageState extends State<ClubPage> with SingleTickerProviderStateMixin
         ),
       );
 
-  /// The competitions the club actually has matches in, in one line under its
-  /// name. It fills in as the competitions load, so the club never claims a
-  /// competition it has nothing in.
-  String _compLine() {
-    final names = <String>[];
-    for (final c in _comps) {
-      final n = leagueNameAr(c.slug);
-      if (n.isNotEmpty && !names.contains(n)) names.add(n);
-    }
-    if (names.isEmpty) {
-      return widget.club.egypt ? 'الدوري المصري' : leagueNameAr(_slug);
-    }
-    return names.join(' · ');
-  }
-
   Widget _bioCard() {
     final bio = _bio;
     if (bio == null) return const SizedBox.shrink();
@@ -228,7 +342,7 @@ class _ClubPageState extends State<ClubPage> with SingleTickerProviderStateMixin
       behavior: HitTestBehavior.opaque,
       onTap: _finishTyping,
       child: Container(
-        margin: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+        margin: const EdgeInsets.fromLTRB(12, 2, 12, 10),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: Ms10Colors.card,
@@ -258,7 +372,7 @@ class _ClubPageState extends State<ClubPage> with SingleTickerProviderStateMixin
           ),
           if (typing)
             Padding(
-              padding: EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.only(top: 8),
               child: Text('اضغط لإظهار السيرة كاملة',
                   style: TextStyle(color: Ms10Colors.textFaint, fontSize: 11)),
             ),
@@ -267,38 +381,35 @@ class _ClubPageState extends State<ClubPage> with SingleTickerProviderStateMixin
     );
   }
 
-  // ---------- the row of tiles ---------------------------------------------
+  // ---------- the row of labels --------------------------------------------
 
-  /// Four tiles across, in the spirit of the home screen's strip: القادمة،
-  /// السابقة، الفريق، الأخبار. The row is RTL like everything else, so it
-  /// starts from the right, and each tile opens its own screen.
+  /// The four labels across, in the same order they have always been in:
+  /// القادمة، السابقة، الفريق، الأخبار. They are labels, not tabs - there is no
+  /// selected one, because all four sections are already open below. A tap
+  /// scrolls to the section it names and nothing else.
   Widget _tileRow() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
       child: Row(
         children: [
           Expanded(
-              child: _tile('القادمة', Icons.event_available_outlined,
-                  () => _openMatches(true))),
+              child: _label('القادمة', Icons.event_available_outlined, 0)),
           const SizedBox(width: 8),
-          Expanded(
-              child: _tile('السابقة', Icons.history,
-                  () => _openMatches(false))),
+          Expanded(child: _label('السابقة', Icons.history, 1)),
           const SizedBox(width: 8),
-          Expanded(child: _tile('الفريق', Icons.groups_outlined, _openSquad)),
+          Expanded(child: _label('الفريق', Icons.groups_outlined, 2)),
           const SizedBox(width: 8),
-          Expanded(
-              child: _tile('الأخبار', Icons.newspaper_outlined, _openNews)),
+          Expanded(child: _label('الأخبار', Icons.newspaper_outlined, 3)),
         ],
       ),
     );
   }
 
-  Widget _tile(String label, IconData icon, VoidCallback onTap) {
+  Widget _label(String label, IconData icon, int section) {
     return GestureDetector(
-      onTap: onTap,
+      onTap: () => _scrollTo(section),
       child: Container(
-        height: 74,
+        height: 66,
         decoration: BoxDecoration(
           color: Ms10Colors.card,
           borderRadius: BorderRadius.circular(14),
@@ -307,8 +418,8 @@ class _ClubPageState extends State<ClubPage> with SingleTickerProviderStateMixin
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 21, color: Ms10Colors.cyan),
-            const SizedBox(height: 5),
+            Icon(icon, size: 20, color: Ms10Colors.cyan),
+            const SizedBox(height: 4),
             Text(label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -320,6 +431,13 @@ class _ClubPageState extends State<ClubPage> with SingleTickerProviderStateMixin
         ),
       ),
     );
+  }
+
+  void _scrollTo(int section) {
+    final ctx = _secKeys[section].currentContext;
+    if (ctx == null) return;
+    Scrollable.ensureVisible(ctx,
+        duration: const Duration(milliseconds: 320), alignment: 0.02);
   }
 
   void _openMatches(bool upcoming) {
@@ -358,7 +476,7 @@ class _ClubPageState extends State<ClubPage> with SingleTickerProviderStateMixin
   /// source. Same idea as the empty competition state - name the gap, never
   /// fill it with a competition that may belong to someone else.
   Widget _gapNote() => Padding(
-        padding: const EdgeInsets.fromLTRB(28, 28, 28, 8),
+        padding: const EdgeInsets.fromLTRB(28, 20, 28, 8),
         child: Column(children: [
           Text('مش متاح',
               textAlign: TextAlign.center,
@@ -372,11 +490,20 @@ class _ClubPageState extends State<ClubPage> with SingleTickerProviderStateMixin
               style: TextStyle(color: Ms10Colors.textMuted, height: 1.5)),
         ]),
       );
+}
 
-  Widget _note(String t) => Padding(
-        padding: const EdgeInsets.all(28),
-        child: Text(t,
-            textAlign: TextAlign.center,
-            style: TextStyle(color: Ms10Colors.textMuted)),
+class _SectionLoadingRow extends StatelessWidget {
+  const _SectionLoadingRow();
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        child: Center(
+          child: SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(
+                strokeWidth: 2, color: Ms10Colors.cyan),
+          ),
+        ),
       );
 }
