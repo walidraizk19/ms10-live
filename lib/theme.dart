@@ -282,7 +282,7 @@ ThemeData buildMs10Theme() {
             Ms10Colors.onGold.withValues(alpha: 0.10)),
         side: WidgetStateProperty.resolveWith((states) => BorderSide(
             color: states.contains(WidgetState.disabled)
-                ? Ms10Colors.borderStrong
+                ? Ms10Colors.textFaint.withValues(alpha: 0.55)
                 : Colors.transparent)),
         textStyle: const WidgetStatePropertyAll(TextStyle(
             fontFamily: 'Cairo', fontWeight: FontWeight.w800, fontSize: 15)),
