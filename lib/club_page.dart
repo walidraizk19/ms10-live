@@ -213,7 +213,13 @@ class _ClubPageState extends State<ClubPage> with SingleTickerProviderStateMixin
   Widget _bioCard() {
     final bio = _bio;
     if (bio == null) return const SizedBox.shrink();
-    final title = bio.title.isEmpty ? widget.club.name : bio.title;
+    // The bio carries its own title from the encyclopedia, and for an Egyptian
+    // club that title is the Latin spelling of the name. The Arabic name is
+    // already above the card, so a title with no Arabic in it is dropped
+    // rather than printed as the first line of an Arabic page.
+    final rawTitle = bio.title.isEmpty ? _displayName : bio.title;
+    final title =
+        RegExp(r'[\u0600-\u06FF]').hasMatch(rawTitle) ? rawTitle : '';
     final text = bio.text;
     final shown = text.substring(0, _shown.clamp(0, text.length));
     final typing = _shown < text.trimRight().length;
@@ -235,12 +241,14 @@ class _ClubPageState extends State<ClubPage> with SingleTickerProviderStateMixin
             const Text('السيرة الذاتية',
                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
           ]),
-          const SizedBox(height: 8),
-          Text(title,
-              style: TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13,
-                  color: Ms10Colors.textPrimary)),
+          if (title.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(title,
+                style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                    color: Ms10Colors.textPrimary)),
+          ],
           const SizedBox(height: 6),
           Text(
             shown,

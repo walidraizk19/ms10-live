@@ -72,9 +72,14 @@ class ClubMatchesPage extends StatelessWidget {
       final x = a.value.first.dateUtc, y = b.value.first.dateUtc;
       return upcoming ? x.compareTo(y) : y.compareTo(x);
     });
+    // The competition's own Arabic name and crest travel with it from the
+    // server. A slug the app has no league for (the Egyptian cups) would
+    // otherwise print as "egy.c213" on an Arabic screen.
+    final compBySlug = {for (final c in comps) c.slug: c};
     final out = <Widget>[];
     for (final e in entries) {
-      out.add(_compHeader(e.key));
+      final c = compBySlug[e.key];
+      out.add(_compHeader(e.key, c?.nameAr ?? '', c?.logo ?? ''));
       for (final g in e.value) {
         out.add(_matchRow(g));
       }
@@ -82,9 +87,9 @@ class ClubMatchesPage extends StatelessWidget {
     return out;
   }
 
-  Widget _compHeader(String slug) {
+  Widget _compHeader(String slug, [String nameAr = '', String crest = '']) {
     final def = leagueDef(slug);
-    final logo = def?.logoUrl ?? '';
+    final logo = crest.isNotEmpty ? crest : (def?.logoUrl ?? '');
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
       child: Row(children: [
@@ -107,7 +112,7 @@ class ClubMatchesPage extends StatelessWidget {
           ),
         const SizedBox(width: 8),
         Expanded(
-          child: Text(leagueNameAr(slug),
+          child: Text(nameAr.isNotEmpty ? nameAr : leagueNameAr(slug),
               style: TextStyle(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w800,

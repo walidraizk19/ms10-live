@@ -1380,7 +1380,12 @@ class ClubComp {
   final String slug;
   final String nameAr;
   final List<ClubGame> games;
-  const ClubComp(this.slug, this.nameAr, this.games);
+
+  /// The competition's own crest, when the source that owns the competition
+  /// sends one. The Egyptian feed does; ESPN's slugs are looked up in the
+  /// app's league table instead.
+  final String logo;
+  const ClubComp(this.slug, this.nameAr, this.games, [this.logo = '']);
 }
 
 class ClubPlayer {
@@ -2111,7 +2116,8 @@ class ClubApi {
           awayScore: (a['score'] ?? '').toString(),
         ));
       }
-      out.add(ClubComp(slug, given.isNotEmpty ? given : leagueNameAr(slug), games));
+      out.add(ClubComp(slug, given.isNotEmpty ? given : leagueNameAr(slug), games,
+          (m['logo'] ?? '').toString()));
     }
     final team = (data['team'] as Map?) ?? const {};
     final nameAr = (data['nameAr'] ?? '').toString().isNotEmpty
