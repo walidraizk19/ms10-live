@@ -109,6 +109,10 @@ class _LiveTabState extends State<LiveTab> with AutomaticKeepAliveClientMixin {
   /// Tomorrow's and later fixtures never belong in مباريات اليوم.
   bool _isTodayPre(FootyMatch m) => m.isPre && _sameLocalDay(m.startUtc);
 
+  /// Finished, and finished today: the provider keeps handing back yesterday's
+  /// results with today's scoreboard, and the finished section is about today.
+  bool _isTodayDone(FootyMatch m) => m.isDone && _sameLocalDay(m.startUtc);
+
   /// True when [utc] falls on today's date in the phone's own timezone.
   static bool _sameLocalDay(DateTime utc) {
     final k = utc.toLocal();
@@ -119,6 +123,9 @@ class _LiveTabState extends State<LiveTab> with AutomaticKeepAliveClientMixin {
   /// Same rule for tennis: only today's not-yet-started matches.
   bool _isTodayPreTennis(TennisMatch m) =>
       m.state == 'pre' && _sameLocalDay(m.startUtc);
+
+  bool _isTodayDoneTennis(TennisMatch m) =>
+      m.state == 'post' && _sameLocalDay(m.startUtc);
 
   bool _isFavorite(FootyMatch m) =>
       _favLeagues.contains(m.leagueSlug) || _isFavTeamMatch(m);
@@ -149,7 +156,7 @@ class _LiveTabState extends State<LiveTab> with AutomaticKeepAliveClientMixin {
         index: _section,
         liveCount: all.where((m) => m.isLive).length,
         todayCount: all.where(_isTodayPre).length,
-        doneCount: all.where((m) => m.isDone).length,
+        doneCount: all.where(_isTodayDone).length,
         onChanged: (i) => setState(() => _section = i),
       ),
       Expanded(child: _footballBody(_matches)),
@@ -168,7 +175,7 @@ class _LiveTabState extends State<LiveTab> with AutomaticKeepAliveClientMixin {
         ? ms.where((m) => m.isLive).toList()
         : _section == 1
             ? ms.where(_isTodayPre).toList()
-            : ms.where((m) => m.isDone).toList();
+            : ms.where(_isTodayDone).toList();
     if (_section == 2) {
       shown = shown.reversed.toList(); // latest kickoff first once it is over
     }
@@ -260,7 +267,7 @@ class _LiveTabState extends State<LiveTab> with AutomaticKeepAliveClientMixin {
         index: _section,
         liveCount: all.where((m) => m.state == 'in').length,
         todayCount: all.where(_isTodayPreTennis).length,
-        doneCount: all.where((m) => m.state == 'post').length,
+        doneCount: all.where(_isTodayDoneTennis).length,
         onChanged: (i) => setState(() => _section = i),
       ),
       Expanded(child: _tennisList()),
@@ -275,7 +282,7 @@ class _LiveTabState extends State<LiveTab> with AutomaticKeepAliveClientMixin {
         ? ms.where((m) => m.state == 'in').toList()
         : _section == 1
             ? ms.where(_isTodayPreTennis).toList()
-            : ms.where((m) => m.state == 'post').toList();
+            : ms.where(_isTodayDoneTennis).toList();
     final byTournament = <String, List<TennisMatch>>{};
     for (final m in shown) {
       byTournament.putIfAbsent(m.tournament, () => []).add(m);

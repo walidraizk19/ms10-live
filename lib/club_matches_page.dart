@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'club_compare_page.dart';
 import 'detail.dart' show proxiedImageUrl;
 import 'leagues.dart';
 import 'theme.dart';
@@ -26,7 +27,7 @@ class ClubMatchesPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rows = _grouped();
+    final rows = _grouped(context);
     return Scaffold(
       appBar: AppBar(
         title: Text(upcoming ? 'المباريات القادمة' : 'المباريات السابقة'),
@@ -59,7 +60,7 @@ class ClubMatchesPage extends StatelessWidget {
   /// Group the club's matches by competition. Upcoming: soonest first, and the
   /// competition whose next match is soonest comes first. Previous: the most
   /// recent first, in the same way.
-  List<Widget> _grouped() {
+  List<Widget> _grouped(BuildContext ctx) {
     final bySlug = <String, List<ClubGame>>{};
     for (final c in comps) {
       for (final g in c.games) {
@@ -87,7 +88,7 @@ class ClubMatchesPage extends StatelessWidget {
       final c = compBySlug[e.key];
       out.add(_compHeader(e.key, c?.nameAr ?? '', c?.logo ?? ''));
       for (final g in e.value) {
-        out.add(_matchRow(g));
+        out.add(_matchRow(g, c, ctx));
       }
     }
     return out;
@@ -182,7 +183,8 @@ class ClubMatchesPage extends StatelessWidget {
   /// hugging the edge it belongs to so the two names never crowd the middle.
   /// A long name is allowed a second line rather than being cut: a truncated
   /// club name is the one thing that reads as broken here.
-  Widget _side(String name, String crest, {required bool right}) {
+  Widget _side(String name, String crest,
+      {required bool right, VoidCallback? onTap}) {
     // One line, scaled down when it would not fit. A club name that wraps
     // pushes the row taller and one that is cut reads as broken; a name a
     // little smaller than its neighbour reads as a long name.
@@ -203,22 +205,51 @@ class ClubMatchesPage extends StatelessWidget {
     );
     final badge = _crest(crest, name);
     const gap = SizedBox(width: 6);
-    return Row(
-      // The row is laid out right to left in both halves so the home side
-      // keeps the right edge whatever the ambient direction is.
-      textDirection: TextDirection.rtl,
-      mainAxisAlignment:
-          right ? MainAxisAlignment.start : MainAxisAlignment.end,
-      children:
-          right ? [badge, gap, label] : [label, gap, badge],
+    return InkWell(
+      // The club is the button: the crest and the name together open the
+      // comparison screen, and the press highlight is what says so. The rest of
+      // the row is left alone so the match keeps its own tap.
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      splashColor: Ms10Colors.cyan.withValues(alpha: 0.12),
+      highlightColor: Ms10Colors.cyan.withValues(alpha: 0.08),
+      child: Row(
+        // The row is laid out right to left in both halves so the home side
+        // keeps the right edge whatever the ambient direction is.
+        textDirection: TextDirection.rtl,
+        mainAxisAlignment:
+            right ? MainAxisAlignment.start : MainAxisAlignment.end,
+        children:
+            right ? [badge, gap, label] : [label, gap, badge],
+      ),
     );
+  }
+
+  /// Tapping a club opens the two clubs against each other for this fixture.
+  void _openCompare(BuildContext ctx, ClubGame g, ClubComp? comp) {
+    Navigator.of(ctx).push(MaterialPageRoute(
+        builder: (_) => ClubComparePage(
+              compName: comp?.nameAr.isNotEmpty == true
+                  ? comp!.nameAr
+                  : leagueNameAr(comp?.slug ?? ''),
+              slug: comp?.slug ?? '',
+              fixtureId: g.id,
+              homeId: g.homeId,
+              homeName: teamNameAr(g.homeName).isNotEmpty
+                  ? teamNameAr(g.homeName)
+                  : g.homeName,
+              awayId: g.awayId,
+              awayName: teamNameAr(g.awayName).isNotEmpty
+                  ? teamNameAr(g.awayName)
+                  : g.awayName,
+            )));
   }
 
   /// One match, both clubs on the row: the home side on the right, the away
   /// side on the left, the time (or the score once it is played) in the middle
   /// and the date under it. Position now says who is home, so the row no
   /// longer carries a "ضد" or "خارج" prefix.
-  Widget _matchRow(ClubGame g) {
+  Widget _matchRow(ClubGame g, ClubComp? comp, BuildContext ctx) {
     final isHome = _isHome(g);
     // ESPN names African and South American opponents in Latin script. The
     // Arabic table turns the ones it knows into Arabic; a name it does not
@@ -290,7 +321,7 @@ class ClubMatchesPage extends StatelessWidget {
           Expanded(
               child: _side(homeName,
                   proxiedImageUrl(crestFor(g.homeLogo, g.homeName, isHome)),
-                  right: true)),
+                  right: true, onTap: () => _openCompare(ctx, g, comp))),
           const SizedBox(width: 8),
           SizedBox(
             width: 58,
@@ -342,7 +373,7 @@ class ClubMatchesPage extends StatelessWidget {
           Expanded(
               child: _side(awayName,
                   proxiedImageUrl(crestFor(g.awayLogo, g.awayName, !isHome)),
-                  right: false)),
+                  right: false, onTap: () => _openCompare(ctx, g, comp))),
         ],
       ),
     );

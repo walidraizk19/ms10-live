@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
 import 'api.dart';
 import 'theme.dart';
@@ -7,11 +10,15 @@ import 'theme.dart';
 /// where each of them stands in the competition this fixture belongs to, and
 /// each squad.
 ///
-/// Every section answers for itself. When a source has nothing - a cup with no
-/// table, an African club with no squad on the feed we read - the section says
-/// so in Arabic rather than showing an empty box or another club's data.
+/// Every section answers for itself. When a source has nothing - a knockout cup
+/// with no table, a club with no squad on the feed we read - the section says so
+/// in Arabic rather than showing an empty box or another club's data.
 class ClubComparePage extends StatefulWidget {
   final String compName;
+
+  /// The competition the fixture belongs to, as the club page names it. It
+  /// decides which table is asked for.
+  final String slug;
   final String fixtureId;
   final String homeId, homeName, awayId, awayName;
   final String date, time;
@@ -23,6 +30,7 @@ class ClubComparePage extends StatefulWidget {
     required this.homeName,
     required this.awayId,
     required this.awayName,
+    this.slug = '',
     this.date = '',
     this.time = '',
   });
@@ -31,9 +39,21 @@ class ClubComparePage extends StatefulWidget {
   State<ClubComparePage> createState() => _ClubComparePageState();
 }
 
+/// The competitions whose table 365 carries, by the slug the club page uses.
+/// A competition that is not here has no table to show: the two Egyptian cups
+/// are knockouts, and the app says so instead of drawing an empty grid.
+const _comp365 = <String, int>{'egy.c215': 552, 'egy.1': 552};
+
+class _StandRow {
+  final String name, logo, rank, played, points;
+  const _StandRow(this.name, this.logo, this.rank, this.played, this.points);
+}
+
 class _ClubComparePageState extends State<ClubComparePage> {
   bool _loading = true;
   List<EgyH2H> _h2h = const [];
+  List<_StandRow> _table = const [];
+  bool _tableAsked = false;
   EgySquad? _homeSquad;
   EgySquad? _awaySquad;
   String _h2hNote = '';
@@ -61,6 +81,48 @@ class _ClubComparePageState extends State<ClubComparePage> {
     } else {
       note = 'مش قادر أجيب المواجهات دلوقتي';
     }
+
+    final comp = _comp365[widget.slug];
+    var table = <_StandRow>[];
+    if (comp != null) {
+      try {
+        final r = await http
+            .get(Uri.parse('$kServerBase/api/standings365?comp=$comp'))
+            .timeout(const Duration(seconds: 25));
+        if (r.statusCode == 200) {
+          final d = json.decode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
+          final groups = ((((d['content'] as Map?)?['standings'] as Map?)?['groups'])
+                  as List?) ??
+              const [];
+          for (final g in groups) {
+            final entries =
+                (((g as Map)['standings'] as Map?)?['entries'] as List?) ?? const [];
+            for (final e in entries) {
+              final m = e as Map;
+              final team = (m['team'] as Map?) ?? const {};
+              String stat(String k) {
+                for (final s in (m['stats'] as List? ?? const [])) {
+                  if ((s as Map)['name'] == k) {
+                    return (s['displayValue'] ?? '').toString();
+                  }
+                }
+                return '';
+              }
+
+              final logos = (team['logos'] as List? ?? const []);
+              table.add(_StandRow(
+                (team['displayName'] ?? '').toString(),
+                logos.isEmpty ? '' : ((logos.first as Map)['href'] ?? '').toString(),
+                stat('rank'),
+                stat('gamesPlayed'),
+                stat('points'),
+              ));
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
     EgySquad? hs, as;
     if (_egy(widget.homeId)) {
       try {
@@ -75,6 +137,8 @@ class _ClubComparePageState extends State<ClubComparePage> {
     if (!mounted) return;
     setState(() {
       _h2h = h2h.take(5).toList();
+      _table = table;
+      _tableAsked = comp != null;
       _homeSquad = hs;
       _awaySquad = as;
       _h2hNote = note;
@@ -82,8 +146,29 @@ class _ClubComparePageState extends State<ClubComparePage> {
     });
   }
 
+  /// The two clubs' own lines out of the table. Names come from two different
+  /// feeds, so they are compared on letters that survive both spellings rather
+  /// than on an exact string.
+  String _key(String s) => s
+      .replaceAll(RegExp(r'[\s\.\-]'), '')
+      .replaceFirst(RegExp('^ال'), '')
+      .toLowerCase();
+
+  _StandRow? _rowFor(String name) {
+    final k = _key(name);
+    if (k.isEmpty) return null;
+    for (final r in _table) {
+      final rk = _key(r.name);
+      if (rk.isEmpty) continue;
+      if (rk == k || rk.contains(k) || k.contains(rk)) return r;
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final homeRow = _rowFor(widget.homeName);
+    final awayRow = _rowFor(widget.awayName);
     return Scaffold(
       appBar: AppBar(title: Text('${widget.homeName} × ${widget.awayName}')),
       body: _loading
@@ -99,9 +184,21 @@ class _ClubComparePageState extends State<ClubComparePage> {
                 else
                   for (final h in _h2h) _h2hRow(h),
                 _section('ترتيب الفريقين في ${widget.compName}'),
-                // The Egyptian cups have no table on the feed we read, and the
-                // league's table is a separate pass. A message beats a box.
-                _empty('مفيش جدول للبطولة دي'),
+                if (homeRow == null && awayRow == null)
+                  _empty(_tableAsked || _table.isEmpty
+                      ? 'مفيش جدول للبطولة دي'
+                      : 'الفريقين مش في جدول البطولة')
+                else ...[
+                  _standRow(widget.homeName, homeRow),
+                  const SizedBox(height: 6),
+                  _standRow(widget.awayName, awayRow),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+                    child: Text('من جدول ${widget.compName}',
+                        style: TextStyle(
+                            color: Ms10Colors.textFaint, fontSize: 10.5)),
+                  ),
+                ],
                 _section('قايمة الفريق'),
                 _squadBlock(widget.homeName, _homeSquad),
                 const SizedBox(height: 10),
@@ -131,6 +228,76 @@ class _ClubComparePageState extends State<ClubComparePage> {
             style: TextStyle(color: Ms10Colors.textMuted, fontSize: 12.5)),
       );
 
+  /// One club's line from the table: crest, name, then rank, played and points.
+  Widget _standRow(String name, _StandRow? row) {
+    final label = row?.name.isNotEmpty == true ? row!.name : name;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: Ms10Colors.card,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Ms10Colors.border),
+      ),
+      child: Row(
+        textDirection: TextDirection.rtl,
+        children: [
+          Container(
+            width: 28,
+            height: 28,
+            decoration: BoxDecoration(
+              color: Ms10Colors.crestTile,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: (row?.logo ?? '').isEmpty
+                ? const SizedBox.shrink()
+                : Image.network(row!.logo,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                    color: Ms10Colors.textPrimary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700)),
+          ),
+          if (row == null)
+            Text('مش في الجدول',
+                style: TextStyle(color: Ms10Colors.textMuted, fontSize: 11))
+          else ...[
+            _stat('المركز', row.rank),
+            _stat('لعب', row.played),
+            _stat('نقاط', row.points),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _stat(String label, String value) => Padding(
+        padding: const EdgeInsets.only(left: 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(value,
+                textDirection: TextDirection.ltr,
+                style: TextStyle(
+                    color: Ms10Colors.textPrimary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800)),
+            Text(label,
+                style: TextStyle(color: Ms10Colors.textFaint, fontSize: 9.5)),
+          ],
+        ),
+      );
+
+  /// One meeting. Each score sits beside its own club, the way the club page
+  /// rows do it, so "3 - 2" never leaves you guessing whose goals are whose.
   Widget _h2hRow(EgyH2H h) => Container(
         margin: const EdgeInsets.only(bottom: 6),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
@@ -139,30 +306,57 @@ class _ClubComparePageState extends State<ClubComparePage> {
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: Ms10Colors.border),
         ),
-        child: Row(
-          textDirection: TextDirection.rtl,
+        child: Column(
           children: [
+            Row(
+              textDirection: TextDirection.rtl,
+              children: [
+                Expanded(
+                  child: Text(h.home,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.right,
+                      style: TextStyle(
+                          color: Ms10Colors.textPrimary,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700)),
+                ),
+                const SizedBox(width: 6),
+                Text(h.homeScore,
+                    textDirection: TextDirection.ltr,
+                    style: TextStyle(
+                        color: Ms10Colors.textPrimary,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800)),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 5),
+                  child: Text('-',
+                      style: TextStyle(
+                          color: Ms10Colors.textFaint, fontSize: 12)),
+                ),
+                Text(h.awayScore,
+                    textDirection: TextDirection.ltr,
+                    style: TextStyle(
+                        color: Ms10Colors.textPrimary,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800)),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(h.away,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.left,
+                      style: TextStyle(
+                          color: Ms10Colors.textPrimary,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 2),
             Text(h.date,
                 textDirection: TextDirection.ltr,
-                style: TextStyle(color: Ms10Colors.textFaint, fontSize: 11)),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text('${h.home} × ${h.away}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.right,
-                  style: TextStyle(
-                      color: Ms10Colors.textPrimary,
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700)),
-            ),
-            const SizedBox(width: 8),
-            Text('${h.awayScore} - ${h.homeScore}',
-                textDirection: TextDirection.ltr,
-                style: TextStyle(
-                    color: Ms10Colors.textPrimary,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800)),
+                style: TextStyle(color: Ms10Colors.textFaint, fontSize: 10.5)),
           ],
         ),
       );
@@ -223,27 +417,35 @@ class _ClubComparePageState extends State<ClubComparePage> {
     );
   }
 
-  Widget _playerRow(EgyPlayer p) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        child: Row(
-          textDirection: TextDirection.rtl,
-          children: [
-            SizedBox(
-              width: 22,
-              child: Text(p.jersey,
-                  textDirection: TextDirection.ltr,
-                  style: TextStyle(color: Ms10Colors.textFaint, fontSize: 11)),
-            ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(p.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.right,
-                  style: TextStyle(
-                      color: Ms10Colors.textPrimary, fontSize: 12.5)),
-            ),
-          ],
-        ),
-      );
+  /// A jersey number only when the feed gives a real one: it hands out -1 for
+  /// a player it does not know, and "-1" on a shirt reads as a bug.
+  Widget _playerRow(EgyPlayer p) {
+    final n = int.tryParse(p.jersey) ?? 0;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      child: Row(
+        textDirection: TextDirection.rtl,
+        children: [
+          SizedBox(
+            width: 22,
+            child: n > 0
+                ? Text('$n',
+                    textDirection: TextDirection.ltr,
+                    style: TextStyle(
+                        color: Ms10Colors.textFaint, fontSize: 11))
+                : const SizedBox.shrink(),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(p.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.right,
+                style:
+                    TextStyle(color: Ms10Colors.textPrimary, fontSize: 12.5)),
+          ),
+        ],
+      ),
+    );
+  }
 }

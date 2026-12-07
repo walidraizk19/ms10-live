@@ -116,6 +116,7 @@ class _HomeShellState extends State<HomeShell> {
         Navigator.of(context).push(MaterialPageRoute(
             builder: (_) => ClubComparePage(
                   compName: qp['comp'] ?? '',
+                  slug: qp['slug'] ?? '',
                   fixtureId: qp['event'] ?? '',
                   homeId: qp['hid'] ?? '',
                   homeName: qp['hname'] ?? '',
