@@ -538,16 +538,24 @@ class EspnDetailApi {
             comps = (nested.first as Map)['competitors'] as List?;
           }
         }
-        String homeT = '', awayT = '', hs = '', as = '';
+        String homeT = '', awayT = '', hs = '', as = '', homeL = '', awayL = '';
         for (final c in (comps ?? const [])) {
           final cm = c as Map<String, dynamic>;
-          final nm = ((cm['team'] as Map?)?['displayName'] ?? '').toString();
+          final tm = (cm['team'] as Map?) ?? const {};
+          final nm = (tm['displayName'] ?? '').toString();
+          final lg = (tm['logo'] ??
+                  (((tm['logos'] as List?) ?? const []).isNotEmpty
+                      ? (((tm['logos'] as List).first as Map)['href'] ?? '')
+                      : ''))
+              .toString();
           if (cm['homeAway'] == 'home') {
             homeT = nm;
             hs = (cm['score'] ?? '').toString();
+            homeL = lg;
           } else {
             awayT = nm;
             as = (cm['score'] ?? '').toString();
+            awayL = lg;
           }
         }
         h2hGames.add(H2HGame(
@@ -558,6 +566,8 @@ class EspnDetailApi {
           awayTeam: awayT,
           homeScore: hs,
           awayScore: as,
+          homeLogo: homeL,
+          awayLogo: awayL,
         ));
       }
     }
@@ -1871,6 +1881,62 @@ class S365Api {
       ));
     }
     return out;
+  }
+}
+
+/// One past meeting's own timeline, for the H2H list. Nothing else from the
+/// match page is read: no tabs, no stats, no lineups.
+class H2HApi {
+  static Future<List<H2HEvent>> events(String eventId, String slug) async {
+    if (eventId.isEmpty || slug.isEmpty) return const [];
+    final res = await http
+        .get(Uri.parse(
+            '$kServerBase/api/espn/summary?event=$eventId&slug=$slug'))
+        .timeout(const Duration(seconds: 20));
+    if (res.statusCode != 200) return const [];
+    final data = json.decode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+    final out = <H2HEvent>[];
+    for (final e in (data['keyEvents'] as List? ?? const [])) {
+      final m = e as Map<String, dynamic>;
+      final type = ((m['type'] as Map?)?['text'] ?? '').toString();
+      final clock = ((m['clock'] as Map?)?['displayValue'] ?? '').toString();
+      final team = ((m['team'] as Map?)?['displayName'] ?? '').toString();
+      var player = '';
+      final ps = m['participants'] as List?;
+      if (ps != null && ps.isNotEmpty) {
+        player =
+            (((ps.first as Map)['athlete'] as Map?)?['displayName'] ?? '')
+                .toString();
+      }
+      out.add(H2HEvent(
+        minute: clock,
+        kind: _kindAr(type),
+        player: player,
+        team: teamNameAr(team),
+        text: (m['text'] ?? '').toString(),
+        goal: m['scoringPlay'] == true,
+      ));
+    }
+    return out;
+  }
+
+  /// The provider writes the label in English. The kinds that matter are
+  /// mapped; anything else keeps the provider's own words rather than being
+  /// invented.
+  static String _kindAr(String t) {
+    final s = t.toLowerCase();
+    if (s.contains('own goal')) return 'هدف عكسي';
+    if (s.contains('goal') && s.contains('penalty')) return 'هدف من ركلة جزاء';
+    if (s.contains('penalty') && s.contains('miss')) return 'ركلة جزاء ضائعة';
+    if (s.contains('goal')) return 'هدف';
+    if (s.contains('red card')) return 'طرد';
+    if (s.contains('yellow card')) return 'إنذار';
+    if (s.contains('substitution')) return 'تبديل';
+    if (s.contains('var')) return 'تقنية الفيديو';
+    if (s.contains('kickoff') || s.contains('kick off')) return 'بداية المباراة';
+    if (s.contains('half')) return 'نهاية الشوط';
+    if (s.contains('full') || s.contains('end of')) return 'نهاية المباراة';
+    return t;
   }
 }
 

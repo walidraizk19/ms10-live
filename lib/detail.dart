@@ -555,6 +555,7 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
                 builder: (_) => H2HMeetingsPage(
                       homeAr: m.homeAr,
                       awayAr: m.awayAr,
+                      slug: m.leagueSlug,
                       games: d.h2hGames,
                     )));
           }),

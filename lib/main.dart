@@ -215,6 +215,7 @@ class _HomeShellState extends State<HomeShell> {
                   awayAr: qp['awayAr'] ?? 'ريال بيتيس',
                   homeEn: qp['home'] ?? 'Atlético Madrid',
                   awayEn: qp['away'] ?? 'Real Betis',
+                  slug: qp['slug'] ?? 'esp.1',
                   games: d?.h2hGames ?? const [],
                 )));
       });

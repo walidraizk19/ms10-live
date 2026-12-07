@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 
+import 'h2h_events_page.dart';
 import 'models.dart';
 import 'theme.dart';
 import 'tournament.dart';
+import 'widgets.dart';
 
 /// The last five meetings between the two teams, opened from عرض الكل on the
 /// match page. Rows come straight from the summary the two-row card already
@@ -16,6 +18,10 @@ class H2HMeetingsPage extends StatelessWidget {
   /// Arabic name the rest of the app uses without guessing which is which.
   final String homeEn;
   final String awayEn;
+
+  /// The competition the match page was opened on, so a past meeting's events
+  /// are asked for in the same competition.
+  final String slug;
   final List<H2HGame> games;
 
   const H2HMeetingsPage({
@@ -24,6 +30,7 @@ class H2HMeetingsPage extends StatelessWidget {
     required this.awayAr,
     this.homeEn = '',
     this.awayEn = '',
+    this.slug = '',
     required this.games,
   });
 
@@ -75,7 +82,7 @@ class H2HMeetingsPage extends StatelessWidget {
                         fontSize: 12.5,
                         fontWeight: FontWeight.bold)),
                 const SizedBox(height: 10),
-                for (final g in rows) _row(g),
+                for (final g in rows) _row(context, g),
                 if (rows.length < _wanted)
                   Padding(
                     padding: const EdgeInsets.only(top: 12),
@@ -90,7 +97,7 @@ class H2HMeetingsPage extends StatelessWidget {
     );
   }
 
-  Widget _row(H2HGame g) {
+  Widget _row(BuildContext context, H2HGame g) {
     final date =
         g.date == null ? '' : DateFormat('d/M/yyyy').format(g.date!.toLocal());
     final hs = int.tryParse(g.homeScore);
@@ -109,7 +116,20 @@ class H2HMeetingsPage extends StatelessWidget {
     final caption = drawn
         ? 'تعادل'
         : (winner == null ? '' : 'فوز ${_name(winner)}');
-    return Container(
+    return GestureDetector(
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => H2HEventsPage(
+                homeAr: _name(g.homeTeam),
+                awayAr: _name(g.awayTeam),
+                homeLogo: g.homeLogo,
+                awayLogo: g.awayLogo,
+                score: '${g.homeScore} - ${g.awayScore}',
+                leagueAr: g.leagueAr,
+                date: g.date,
+                eventId: g.id,
+                slug: slug,
+              ))),
+      child: Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
       decoration: Ms10Colors.cardDeco(radius: 14),
@@ -134,6 +154,8 @@ class H2HMeetingsPage extends StatelessWidget {
         Directionality(
           textDirection: TextDirection.ltr,
           child: Row(children: [
+            TeamLogo(url: g.homeLogo, name: _name(g.homeTeam), size: 24),
+            const SizedBox(width: 6),
             Expanded(
               child: Text(_name(g.homeTeam),
                   textAlign: TextAlign.end,
@@ -163,6 +185,8 @@ class H2HMeetingsPage extends StatelessWidget {
                           ? FontWeight.w800
                           : FontWeight.normal)),
             ),
+            const SizedBox(width: 6),
+            TeamLogo(url: g.awayLogo, name: _name(g.awayTeam), size: 24),
           ]),
         ),
         if (caption.isNotEmpty) ...[
@@ -174,6 +198,7 @@ class H2HMeetingsPage extends StatelessWidget {
           ),
         ],
       ]),
+      ),
     );
   }
 }

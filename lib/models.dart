@@ -174,6 +174,8 @@ class H2HGame {
   final String homeScore;
   final String awayScore;
   final String leagueAr;
+  final String homeLogo;
+  final String awayLogo;
 
   const H2HGame({
     this.id = '',
@@ -183,6 +185,26 @@ class H2HGame {
     required this.homeScore,
     required this.awayScore,
     this.leagueAr = '',
+    this.homeLogo = '',
+    this.awayLogo = '',
+  });
+}
+
+/// One thing that happened in a match, as the provider records it.
+class H2HEvent {
+  final String minute;
+  final String kind; // the provider's own label, in Arabic where we know it
+  final String player;
+  final String team;
+  final String text;
+  final bool goal;
+  const H2HEvent({
+    this.minute = '',
+    this.kind = '',
+    this.player = '',
+    this.team = '',
+    this.text = '',
+    this.goal = false,
   });
 }
 
