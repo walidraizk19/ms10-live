@@ -9,6 +9,30 @@ import 'widgets.dart';
 import 'theme.dart';
 
 /// Tournament page: matches by date, standings, and Arabic news for one league.
+/// Nothing from the source for this competition right now, said plainly and
+/// with nothing invented: no dates, no teams, no table we do not have.
+Widget noDataView() => Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('مفيش بيانات للبطولة دي دلوقتي',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    color: Ms10Colors.textPrimary,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            Text('المصدر مش ناقل مباريات ولا ترتيب للبطولة دي حاليًا.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    color: Ms10Colors.textMuted, fontSize: 12.5, height: 1.4)),
+          ],
+        ),
+      ),
+    );
+
 class TournamentPage extends StatefulWidget {
   final LeagueDef league;
   const TournamentPage({super.key, required this.league});
@@ -36,11 +60,11 @@ class _TournamentPageState extends State<TournamentPage> {
           ],
         ),
       ),
-      // The Club World Cup has not started: the page is the crest in the title
-      // bar and one honest line, with no day pager and no tabs pointing at
-      // fixtures that do not exist yet. Take this out when it kicks off.
+      // The Club World Cup has no current data at the source: the page keeps
+      // its crest and title and says what is missing, so an empty screen cannot
+      // be read as a broken one. Take this out when it kicks off.
       body: l.slug == 'fifa.cwc'
-          ? const Center(child: EmptyView(text: 'لسه البطولة مبدأتش'))
+          ? noDataView()
           : Column(
         children: [
           Padding(
@@ -200,9 +224,7 @@ class _TournamentMatchesState extends State<TournamentMatches>
     // The Club World Cup opens empty with this line and nothing else, even
     // though the source still carries the old edition's fixtures. Take this
     // out when the next edition actually kicks off.
-    if (widget.league.slug == 'fifa.cwc') {
-      return const Center(child: EmptyView(text: 'لسه البطولة مبدأتش'));
-    }
+    if (widget.league.slug == 'fifa.cwc') return noDataView();
     if (_failed) return ErrorView(message: 'load', onRetry: _load);
     if (ms == null) return const LoadingView();
     if (ms.isEmpty) {
