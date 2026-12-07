@@ -7,7 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'theme.dart';
 import 'models.dart';
-import 'api.dart' show kServerBase;
+import 'api.dart' show kServerBase, ClubHit;
+import 'club_page.dart';
 import 'detail.dart';
 import 'basketball_detail.dart';
 
@@ -571,4 +572,56 @@ class EmptyView extends StatelessWidget {
   Widget build(BuildContext context) => Center(
       child:
           Text(text, style: TextStyle(color: Ms10Colors.textMuted)));
+}
+
+
+/// A club's crest and name as the match header draws it, and a tap that opens
+/// that club. The id is the source's own: a header with no id is drawn but is
+/// not tappable, rather than opening whatever club a name happens to match.
+class TappableTeamHeader extends StatelessWidget {
+  final String id;
+  final String name;
+  final String slug;
+  final String? logo;
+  const TappableTeamHeader({
+    super.key,
+    required this.id,
+    required this.name,
+    this.slug = '',
+    this.logo,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final block = Column(
+      children: [
+        TeamLogo(url: logo, name: name, size: 52),
+        const SizedBox(height: 8),
+        Text(name,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+                color: Ms10Colors.textPrimary,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                height: 1.25)),
+      ],
+    );
+    if (id.isEmpty) return block;
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => ClubPage(
+                club: ClubHit(
+                  id: id,
+                  name: name,
+                  slug: slug,
+                  logo: logo ?? '',
+                  espnId: id,
+                ),
+              ))),
+      child: block,
+    );
+  }
 }

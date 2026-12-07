@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'api.dart';
+import 'club_page.dart';
 import 'models.dart';
 import 'widgets.dart';
 import 'theme.dart';
@@ -254,7 +255,12 @@ class TournamentStandings extends StatefulWidget {
   /// the screen is still the whole competition.
   final String initialGroup;
 
-  TournamentStandings({super.key, required this.league, this.initialGroup = ''});
+  /// A table handed straight to the widget, for the tap test. Nothing in the
+  /// app passes it; a screen always reads the live table.
+  final List<StandingGroup>? debugGroups;
+
+  TournamentStandings({super.key, required this.league, this.initialGroup = '',
+      this.debugGroups});
 
   @override
   State<TournamentStandings> createState() => _TournamentStandingsState();
@@ -271,7 +277,11 @@ class _TournamentStandingsState extends State<TournamentStandings>
   @override
   void initState() {
     super.initState();
-    _load();
+    if (widget.debugGroups != null) {
+      _groups = widget.debugGroups;
+    } else {
+      _load();
+    }
   }
 
   Future<void> _load() async {
@@ -404,7 +414,24 @@ class _TournamentStandingsState extends State<TournamentStandings>
 
   Widget _row(StandingRow r, bool matchGroup) {
     final top = matchGroup && r.pos <= 2;
-    return Container(
+    final clubName = r.teamAr.isNotEmpty ? r.teamAr : r.team;
+    // A club in the table opens its own page. The row carries the source's own
+    // id, so the page is looked up by id rather than by matching a name; a row
+    // with no id is not tappable rather than guessing which club was meant.
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: r.id.isEmpty
+          ? null
+          : () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => ClubPage(
+                  club: ClubHit(
+                id: r.id,
+                name: clubName,
+                slug: widget.league.slug,
+                logo: r.logo ?? '',
+                espnId: r.id,
+              )))),
+      child: Container(
       margin: EdgeInsets.symmetric(horizontal: 12, vertical: 3),
       decoration: BoxDecoration(
         color: top
@@ -468,6 +495,7 @@ class _TournamentStandingsState extends State<TournamentStandings>
           ],
         ),
       ),
+    ),
     );
   }
 

@@ -174,6 +174,7 @@ class EspnApi {
         int iv(String k) => int.tryParse(stats[k] ?? '') ?? 0;
         rows.add(StandingRow(
           pos: iv('rank') > 0 ? iv('rank') : i + 1,
+          id: (team['id'] ?? '').toString(),
           team: nm,
           // One source of truth per league: when the table came from 365 the
           // route's own name wins, because a stale entry in our local table

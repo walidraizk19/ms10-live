@@ -67,6 +67,9 @@ class NewsItem {
 
 class StandingRow {
   final int pos;
+  /// The source's own id for the club. A row is tappable only when it has
+  /// one: a club page is looked up by id, never by its name.
+  final String id;
   final String team;
   final String teamAr;
   final String? logo;
@@ -81,6 +84,7 @@ class StandingRow {
 
   const StandingRow({
     required this.pos,
+    this.id = '',
     required this.team,
     required this.teamAr,
     this.logo,

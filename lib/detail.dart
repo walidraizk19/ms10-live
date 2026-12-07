@@ -333,9 +333,15 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
       ),
       child: Row(
         children: [
-          Expanded(child: _teamBlock(m.homeAr, m.homeLogo)),
+          Expanded(
+              child: TappableTeamHeader(
+                  id: m.homeId, name: m.homeAr, slug: m.leagueSlug,
+                  logo: m.homeLogo)),
           _centerBlock(m),
-          Expanded(child: _teamBlock(m.awayAr, m.awayLogo)),
+          Expanded(
+              child: TappableTeamHeader(
+                  id: m.awayId, name: m.awayAr, slug: m.leagueSlug,
+                  logo: m.awayLogo)),
         ],
       ),
     );
