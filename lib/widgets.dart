@@ -342,6 +342,21 @@ class MatchCard extends StatelessWidget {
   final VoidCallback? onTap;
   const MatchCard({super.key, required this.m, this.onTap});
 
+  /// A club's goals, drawn in that club's own column so the number can never
+  /// belong to the other side. One digit, so no bidi can reorder it.
+  Widget _goal(String s) => Padding(
+        padding: const EdgeInsets.only(top: 2),
+        child: Text(
+          s.isEmpty ? '0' : s,
+          textDirection: ui.TextDirection.ltr,
+          style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.5,
+              color: Ms10Colors.textPrimary),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final time = DateFormat('HH:mm').format(m.startUtc.toLocal());
@@ -375,33 +390,12 @@ class MatchCard extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 5),
-          Text(
-            '${m.homeScore} - ${m.awayScore}',
-            // Forced left-to-right: in an Arabic paragraph the dash between
-            // two digits reorders, which made "1 - 0" read as "0 - 1".
-            textDirection: ui.TextDirection.ltr,
-            style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.5,
-                color: Ms10Colors.textPrimary),
-          ),
+
         ],
       );
     } else if (m.isDone) {
       center = Column(
         children: [
-          Text(
-            '${m.homeScore} - ${m.awayScore}',
-            textDirection: ui.TextDirection.ltr,
-            style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.5,
-                color: Ms10Colors.textPrimary),
-          ),
-          const SizedBox(height: 3),
           Text('انتهت',
               style: TextStyle(
                   color: Ms10Colors.textFaint,
@@ -451,6 +445,7 @@ class MatchCard extends StatelessWidget {
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
                           height: 1.25)),
+                  if (m.isLive || m.isDone) _goal(m.homeScore),
                 ],
               ),
             ),
@@ -468,6 +463,7 @@ class MatchCard extends StatelessWidget {
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
                           height: 1.25)),
+                  if (m.isLive || m.isDone) _goal(m.awayScore),
                 ],
               ),
             ),
